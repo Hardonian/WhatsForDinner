@@ -37,11 +37,11 @@ jobs:
         node-version: [22]
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'pnpm'
-      - uses: pnpm/action-setup@v6
       - run: pnpm install --frozen-lockfile
       - run: pnpm build --filter=@whats-for-dinner/${{ matrix.workspace }}
       - run: pnpm test --filter=@whats-for-dinner/${{ matrix.workspace }}
@@ -52,11 +52,11 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
-      - uses: pnpm/action-setup@v6
       - run: pnpm install --frozen-lockfile
       - run: npm run ops doctor
       - run: npm run ops check
