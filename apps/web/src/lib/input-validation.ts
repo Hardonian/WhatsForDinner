@@ -151,7 +151,7 @@ export async function validateRequestBody<T extends z.ZodTypeAny>(
     if (!result.success) {
       return {
         success: false,
-        error: `Validation failed: ${result.error.errors.map(e => `${e.path.join('.')}: ${e.message}`).join(', ')}`,
+        error: `Validation failed: ${result.error.issues.map(e => `${e.path.join('.')}: ${e.message}`).join(', ')}`,
         status: 400,
       };
     }
@@ -192,7 +192,7 @@ export function validateQueryParams<T extends z.ZodTypeAny>(
     if (!result.success) {
       return {
         success: false,
-        error: `Query validation failed: ${result.error.errors.map(e => `${e.path.join('.')}: ${e.message}`).join(', ')}`,
+        error: `Query validation failed: ${result.error.issues.map(e => `${e.path.join('.')}: ${e.message}`).join(', ')}`,
         status: 400,
       };
     }

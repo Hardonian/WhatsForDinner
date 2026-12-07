@@ -192,7 +192,7 @@ export async function generateRecipes({
 
       if (error instanceof z.ZodError) {
         throw new Error(
-          `Recipe validation failed: ${error.errors.map(e => e.message).join(', ')}`
+          `Recipe validation failed: ${error.issues.map(e => e.message).join(', ')}`
         );
       }
 
@@ -310,7 +310,7 @@ export async function generateRecipesWithFallback(
     // Error handled: Primary recipe generation failed, using fallback:
 
     // Fallback: return a simple recipe based on ingredients
-    const fallbackRecipes = [
+    const fallbackRecipes = z.array(RecipeSchema).parse([
       {
         title: `Simple ${options.ingredients[0]} Dish`,
         cookTime: '20 minutes',
@@ -323,7 +323,7 @@ export async function generateRecipesWithFallback(
           'Season to taste and serve',
         ],
       },
-    ];
+    ]);
 
     return {
       recipes: fallbackRecipes,

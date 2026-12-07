@@ -42,14 +42,14 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
       
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
       
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -70,14 +70,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
       
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
       
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -96,14 +96,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
       
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
       
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -123,14 +123,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
       
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
       
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -156,14 +156,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
       
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
       
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -183,14 +183,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
       
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
       
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
