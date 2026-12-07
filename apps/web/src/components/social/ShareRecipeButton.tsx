@@ -121,7 +121,7 @@ export function ShareRecipeButton({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {navigator.share && (
+        {typeof navigator !== 'undefined' && navigator.share && (
           <DropdownMenuItem onClick={handleNativeShare}>
             <Share2 className="w-4 h-4 mr-2" />
             Share via...

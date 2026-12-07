@@ -175,7 +175,7 @@ export default function SocialShare({
       </Button>
 
       {/* Copy Link */}
-      {!navigator.share && (
+      {(typeof navigator === 'undefined' || !navigator.share) && (
         <Button
           size={buttonSize}
           variant={variant}
