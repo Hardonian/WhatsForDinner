@@ -1,14 +1,14 @@
 # Systems Scorecard
 
-**Last Updated:** 2026-11-30
+**Last Updated:** 2026-12-15
 
 ## Metrics
 
 | Metric | Value | Status |
 |--------|-------|--------|
-| Open PRs | 6 | 🟢 |
+| Open PRs | 3 | 🟢 |
 | Stale PRs (>48h) | 0 | 🟢 |
-| Failed CI Runs (last week) | 79 | ⚠️ |
+| Failed CI Runs (last week) | 77 | ⚠️ |
 
 ## Trends
 
