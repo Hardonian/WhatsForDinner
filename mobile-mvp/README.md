@@ -10,7 +10,7 @@ npm install
 npm run dev
 ```
 
-Or preview the production build:
+Or preview the production build (includes offline Service Worker `dist/sw.js` + `manifest.webmanifest`):
 
 ```bash
 cd mobile-mvp
@@ -18,11 +18,33 @@ npm run build
 npm run preview
 ```
 
+## Installable PWA & Offline Support
+
+- **Manifest**: `public/manifest.webmanifest` (`display: standalone`, `orientation: portrait`, Warm Linen `#FAF7F2` background, Ember `#D94F30` theme, SVG + 192px/512px/maskable PNG icons).
+- **Offline Caching**: `vite.config.ts` emits a versioned `dist/sw.js` precaching the app shell and all hashed JS/CSS assets on first load. In default `mock` mode, the full app (pantry, scan demo, 3 dinner picks, cook mode, shopping list, and delete-all-data) works with zero network after first load.
+
+## Android Play Store `.aab` Packaging (3-Command Capacitor Flow)
+
+Prerequisites (on the release machine only — intentionally not installed in `mobile-mvp/node_modules`): Android Studio / Android SDK + JDK 17 + your local Play App Signing upload keystore.
+
+```bash
+# 1. Build the production web bundle and add the Capacitor Android shell (one-time add)
+npm run build && npm install --no-save @capacitor/core @capacitor/cli @capacitor/android && npx cap add android
+
+# 2. Sync the built dist/ bundle and capacitor.config.ts into android/
+npx cap sync android
+
+# 3. Build the release Android App Bundle (.aab) for Google Play Console Closed Testing
+cd android && ./gradlew bundleRelease
+```
+
+Output bundle: `mobile-mvp/android/app/build/outputs/bundle/release/app-release.aab` (sign with your local upload keystore via `android/app/build.gradle` or Android Studio **Build → Generate Signed App Bundle**).
+
 ## Switching from `mock` → `live` Supabase Adapter
 
 By default (`VITE_WFD_DATA_MODE=mock` or unset), the app runs completely offline using `src/adapters/mockAdapter.ts` with persistent on-device `localStorage` state (`wfd_mvp_v1:*`).
 
-To switch to live Supabase Edge Functions & PostgREST (after staging RLS and Edge Function verification passes):
+To switch to live Supabase Edge Functions & PostgREST (after the two-user staging RLS and Edge Function verification passes):
 
 1. Copy `.env.example` to `.env.local`:
    ```env
@@ -39,5 +61,6 @@ To switch to live Supabase Edge Functions & PostgREST (after staging RLS and Edg
 npm run typecheck
 npm run lint
 npm test
+npm run test:e2e
 npm run build
 ```

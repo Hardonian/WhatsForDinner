@@ -9,7 +9,8 @@
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "node --test tests/*.test.ts"
+    "test": "node --test tests/*.test.ts",
+    "test:e2e": "node tests/e2e-mobile-journey.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",

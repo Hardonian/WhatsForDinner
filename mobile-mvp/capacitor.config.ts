@@ -1,6 +1,6 @@
-// Capacitor configuration template for Android Play Store packaging.
-// Run `npm i @capacitor/core @capacitor/cli @capacitor/android` inside mobile-mvp/
-// when preparing the signed Android App Bundle (.aab).
+// Capacitor configuration for Android Play Store packaging (.aab).
+// Keep Android SDK / Capacitor binaries out of the lightweight web prototype until packaging.
+// See mobile-mvp/README.md for the 3-command Android App Bundle (.aab) build flow.
 const config = {
   appId: "com.hardonian.whatsfordinner",
   appName: "What's For Dinner",
@@ -8,7 +8,7 @@ const config = {
   bundledWebRuntime: false,
   android: {
     allowMixedContent: false,
-    backgroundColor: "#FAF8F5",
+    backgroundColor: "#FAF7F2",
   },
   server: {
     androidScheme: "https",
