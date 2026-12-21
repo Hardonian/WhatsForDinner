@@ -85,6 +85,10 @@ try {
         await audit("settings");
         await click("Close settings and privacy");
         await audit("tonight");
+        await click("Pin to Fridge Board");
+        await click("Mon");
+        await page.locator(".fridge summary").click();
+        await audit("week");
         await click("Pantry");
         await audit("pantry");
         await click(/Tastes & Allergens/);
@@ -114,6 +118,10 @@ try {
         await click("Back");
         await click("Tonight");
         await click(/Dinner Duel/);
+        await click("4");
+        await audit("flavor");
+        await click("2");
+        await click("Start Duel");
         await audit("duel");
         const card = await page.locator(".vote").boundingBox();
         await page.mouse.move(card.x + 80, card.y + 60);
@@ -152,10 +160,7 @@ try {
         await audit("reward");
         const download = page.waitForEvent("download");
         await click("Download postcard");
-        assert.equal(
-          (await download).suggestedFilename(),
-          "hearthline-basket.svg",
-        );
+        assert.equal((await download).suggestedFilename(), "hearthline.png");
         await click("View Passport");
         await audit("earned");
         await click("Sprout cap");

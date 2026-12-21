@@ -1,3 +1,6 @@
+import { HearthEffects } from "../components/hearthEffects";
+import { Braise } from "../components/Braise";
+import { ambience, sound } from "../audio/sound";
 import { Dish } from "../components/FoodArt";
 import {
   ArrowLeft,
@@ -13,7 +16,7 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
-import { useState, useRef, useEffect } from "react";
+import { useContext, useState, useRef, useEffect } from "react";
 import type { DinnerPick, ShoppingItem } from "../contracts/types.ts";
 import { scaleMissingItems } from "../domain/recipes.ts";
 
@@ -27,7 +30,14 @@ interface CookViewScreenProps {
 
 const SERVING_PRESETS = [1, 2, 4, 6] as const;
 
-function KitchenTimer() {
+function KitchenTimer({ step }: { step: number }) {
+  const { outfit } = useContext(HearthEffects)!;
+  const [excited, setExcited] = useState(false);
+  useEffect(() => {
+    setExcited(true);
+    const id = setTimeout(() => setExcited(false), 750);
+    return () => clearTimeout(id);
+  }, [step]);
   const [seconds, setSeconds] = useState(300);
   const [end, setEnd] = useState<number | null>(null);
   useEffect(() => {
@@ -42,6 +52,18 @@ function KitchenTimer() {
   }, [end]);
   return (
     <div className="timer">
+      <button
+        aria-label="Play with Braise"
+        onClick={() => sound("lid")}
+        className={"buddy" + (end && seconds <= 30 ? " hurry" : "")}
+      >
+        <span key={step}>
+          <Braise
+            outfit={outfit}
+            mood={excited ? "excited" : end ? "calm" : "sleepy"}
+          />
+        </span>
+      </button>
       <button
         aria-label="Subtract one minute"
         disabled={!!end || seconds <= 60}
@@ -83,6 +105,9 @@ export function CookViewScreen({
   onAddMissingToList,
   onGoToShoppingList,
 }: CookViewScreenProps) {
+  const { quiet } = useContext(HearthEffects)!;
+  const [loop, setLoop] = useState(false);
+  useEffect(() => () => ambience(false), []);
   const [rain, setRain] = useState(false);
   const focus = useRef<HTMLDialogElement>(null);
   const [servings, setServings] = useState(2);
@@ -219,6 +244,10 @@ export function CookViewScreen({
       )}
       <dialog
         ref={focus}
+        onClose={() => {
+          ambience(false);
+          setLoop(false);
+        }}
         className={rain ? "focus-cook rain" : "focus-cook"}
         aria-label="Focus Cook Mode"
       >
@@ -247,7 +276,19 @@ export function CookViewScreen({
             {pick.steps[clampedStep]}
           </p>
         </div>
-        <KitchenTimer />
+        <KitchenTimer step={clampedStep} />
+        {!quiet && (
+          <button
+            className="line"
+            aria-pressed={loop}
+            onClick={() => {
+              ambience(!loop);
+              setLoop(!loop);
+            }}
+          >
+            Rain sounds · {loop ? "On" : "Off"}
+          </button>
+        )}
         <button
           className="line"
           aria-pressed={rain}

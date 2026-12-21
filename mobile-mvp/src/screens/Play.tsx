@@ -1,9 +1,8 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import {
   ArrowLeft,
   Heart,
   X,
-  Download,
   Clock,
   ShoppingBasket,
   Utensils,
@@ -13,6 +12,8 @@ import {
   LockKeyhole,
 } from "lucide-react";
 import { HearthEffects } from "../components/hearthEffects";
+import { FlavorCards } from "../components/FlavorCards";
+import { sound } from "../audio/sound";
 import { Hearth } from "../components/Hearth";
 import { Foil } from "../components/Foil";
 import { SwipeCard } from "../components/SwipeCard";
@@ -21,7 +22,7 @@ import { Braise, Produce } from "../components/Braise";
 import {
   branches,
   counters,
-  match,
+  props,
   outfits,
   type Playbox,
   type Update,
@@ -102,62 +103,106 @@ function Back({ back }: { back: () => void }) {
   );
 }
 
+function pulse(pattern: number | number[] = 10) {
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {
+    /* Haptics are optional. */
+  }
+}
+
+type PinAction = (pick: DinnerPick) => React.ReactNode;
 export function Duel({
   deck,
   back,
   select,
   outfit,
-}: GameProps & { deck: DinnerPick[]; select: (pick: DinnerPick) => void }) {
+  box,
+  update,
+  household,
+  pin,
+}: GameProps & {
+  deck: DinnerPick[];
+  select: (pick: DinnerPick) => void;
+  box: Playbox;
+  update: Update;
+  household: string[];
+  pin: PinAction;
+}) {
+  const [started, start] = useState(false);
   const [round, set] = useState(0);
-  const [votes, vote] = useState<string[]>([]);
+  const [votes, vote] = useState<Record<string, number>>({});
   const [winner, win] = useState<DinnerPick>();
   const [handoff, pass] = useState(false);
-  const card = deck[round % 5];
+  const player = Math.floor(round / deck.length);
+  const active = box.cards[player];
+  const card = deck[round % deck.length];
+  const done = player >= box.players;
   function choose(yes: boolean) {
-    if (round < 5 && yes) vote([...votes, card.id]);
-    if (round >= 5 && match(votes, card.id, yes)) {
+    const count = (votes[card.id] ?? 0) + Number(yes);
+    if (count === box.players) {
+      pulse([14, 40, 20]);
+      sound("chord");
       win(card);
+      window.scrollTo(0, 0);
       return;
     }
-    if (round === 4) pass(true);
+    pulse();
+    vote({ ...votes, [card.id]: count });
+    if ((round + 1) % deck.length === 0 && player + 1 < box.players) pass(true);
     set(round + 1);
   }
   return (
     <div className="stage animate-screen-in">
       <div className="between">
         <Back back={back} />
-        {!winner && round < 10 && <Countdown seconds={60} />}
+        {started && !winner && !done && <Countdown seconds={60} />}
       </div>
-      {winner ? (
+      {!started ? (
+        <FlavorCards
+          box={box}
+          update={update}
+          household={household}
+          allowed={deck.length > 0}
+          start={() => {
+            start(true);
+            window.scrollTo(0, 0);
+          }}
+        />
+      ) : winner ? (
         <Reveal title="It’s a match!" detail="Dinner Duel  /  Showtime">
           <Foil className="winner">
             <Dish title={winner.title} />
             <h3>{winner.title}</h3>
           </Foil>
+          {pin(winner)}
           <button className="cta" onClick={() => select(winner)}>
             Let’s Cook This
           </button>
         </Reveal>
-      ) : handoff || round === 10 ? (
+      ) : handoff || done ? (
         <section className="panel center">
           <Braise mood="excited" outfit={outfit} />
           <h2>{handoff ? "Pass the phone" : "No match this round"}</h2>
           <p>
             {handoff
-              ? "Player 2, pick your favourites. The first shared yes wins."
+              ? (active.name || "Player " + (player + 1)) +
+                ", pick your favorites. The first unanimous yes wins."
               : "Your pantry picks are still waiting."}
           </p>
           <button
             className="cta"
             onClick={() => (handoff ? pass(false) : back())}
           >
-            {handoff ? "Player 2 ready" : "Back to picks"}
+            {handoff ? "Player " + (player + 1) + " ready" : "Back to picks"}
           </button>
         </section>
       ) : (
         <>
           <small>
-            Dinner Duel · Player {round < 5 ? 1 : 2} · {(round % 5) + 1} / 5
+            <i className="player-dot" style={{ background: active.color }} />{" "}
+            {active.name || "Player " + (player + 1)} ·{" "}
+            {(round % deck.length) + 1} / {deck.length}
           </small>
           <h2>Would you cook this?</h2>
           <SwipeCard key={round} choose={choose}>
@@ -255,83 +300,6 @@ export function Basket({
   );
 }
 
-export function Postcard({ names }: { names: string[] }) {
-  const ref = useRef<SVGSVGElement>(null);
-  function download() {
-    if (!ref.current) return;
-    const url = URL.createObjectURL(
-      new Blob([new XMLSerializer().serializeToString(ref.current)], {
-        type: "image/svg+xml",
-      }),
-    );
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "hearthline-basket.svg";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 3000);
-  }
-  return (
-    <>
-      <Foil>
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          ref={ref}
-          viewBox="0 0 320 208"
-          className="postcard"
-          role="img"
-          aria-label="Mystery Basket postcard"
-        >
-          <defs>
-            <linearGradient id="pearl" x2="1" y2="1">
-              <stop stopColor="#f8eaff" />
-              <stop offset=".55" stopColor="#fff8e8" />
-              <stop offset="1" stopColor="#ffc8a8" />
-            </linearGradient>
-          </defs>
-          <rect width="320" height="208" rx="16" fill="url(#pearl)" />
-          <rect
-            x="9"
-            y="9"
-            width="302"
-            height="190"
-            rx="10"
-            fill="none"
-            stroke="#956344"
-            strokeDasharray="4 3"
-          />
-          <g textAnchor="middle" fill="#482819" fontFamily="Georgia,serif">
-            <text x="160" y="34" fontSize="12" letterSpacing="3">
-              HEARTHLINE
-            </text>
-            <path d="M103 88a57 34 0 0 0 114 0" fill="#cc4829" />
-            {names.map((n, i) => (
-              <g key={n} transform={`translate(${96 + i * 42} 51)`}>
-                <svg width="48" height="44">
-                  <Produce name={n} />
-                </svg>
-              </g>
-            ))}
-            <text x="160" y="148" fontSize="24">
-              The midnight trio
-            </text>
-            <text
-              x="160"
-              y="175"
-              fontSize={Math.min(13, 495 / names.join(" • ").length)}
-            >
-              {names.join(" • ")}
-            </text>
-          </g>
-        </svg>
-      </Foil>
-      <button className="cta" onClick={download}>
-        <Download size={18} />
-        Download postcard
-      </button>
-    </>
-  );
-}
-
 const icons = [Clock, Leaf, Utensils, Globe2, Handshake, ShoppingBasket];
 const hints = [
   "Cook in 15 min or less",
@@ -357,11 +325,15 @@ export function Passport({
   box,
   update,
   gallery,
+  favorites,
+  pin,
   select,
 }: {
   box: Playbox;
   update: Update;
   gallery: DinnerPick[];
+  favorites: DinnerPick[];
+  pin: PinAction;
   select: (pick: DinnerPick) => void;
 }) {
   return (
@@ -372,6 +344,11 @@ export function Passport({
       </small>
       <h2>Flavor Passport</h2>
       <Hearth />
+      <p>
+        {box.stamps.length
+          ? "On the shelf · " + props.slice(0, box.stamps.length).join(" · ")
+          : "Earn a stamp to put a tiny herb pot on your shelf."}
+      </p>
       <div className="tiles stamps">
         {branches.map((b, i) => {
           const Icon = icons[i];
@@ -387,7 +364,20 @@ export function Passport({
           );
         })}
       </div>
-      {box.dishes.length > 0 && <p>Cooked here · {box.dishes.join(" · ")}</p>}
+      {favorites.length > 0 && (
+        <details className="fridge">
+          <summary>
+            <Heart size={17} /> Passport favorites{" "}
+            <span>{favorites.length}</span>
+          </summary>
+          {favorites.map((p) => (
+            <div key={p.title} className="center">
+              <b>{p.title}</b>
+              {pin(p)}
+            </div>
+          ))}
+        </details>
+      )}
       <section className="panel">
         <div className="between">
           <div>
@@ -442,6 +432,7 @@ export function Passport({
             <button className="secondary" onClick={() => select(p)}>
               Try with my pantry
             </button>
+            {pin(p)}
           </article>
         </Foil>
       ))}

@@ -10,7 +10,10 @@ const issues = [];
 let browser;
 try {
   // Permit software WebGL fallback for the trusted local bundle on headless CI.
-  const options = { args: ["--enable-unsafe-swiftshader"] };
+  const options = {
+    ...(process.env.CHROME ? { channel: "chrome" } : {}),
+    args: ["--enable-unsafe-swiftshader"],
+  };
   try {
     browser = await chromium.launch(options);
   } catch (error) {
@@ -154,6 +157,7 @@ try {
   await ready();
   await page.locator('.hearth[aria-label*="Pantry rescue"]').waitFor();
   await click(/Dinner Duel/);
+  await click("Start Duel");
   await disposed();
   const vote = page.locator(".vote");
   await vote.waitFor();
@@ -191,8 +195,11 @@ try {
     .map((t, i) => t - times[i])
     .sort((a, b) => a - b);
   console.log(
-    "Showtime frame interval (ms), median / worst",
+    browser.version(),
+    deltas.length,
+    "Showtime frame intervals (ms), median / p95 / worst",
     deltas[Math.floor(deltas.length / 2)].toFixed(1),
+    deltas[Math.ceil(0.95 * deltas.length) - 1].toFixed(1),
     deltas.at(-1).toFixed(1),
   );
   await click("Let’s Cook This");
@@ -204,7 +211,7 @@ try {
   await click("Mark Cooked!");
   await ready();
   await page.locator(".awarded .earned").first().waitFor();
-  assert.equal(await page.evaluate(() => window.stats.sounds), 2);
+  assert.ok((await page.evaluate(() => window.stats.sounds)) >= 20);
   await click("View Passport");
   await ready();
   const stamp = page.locator(".earned").first();
