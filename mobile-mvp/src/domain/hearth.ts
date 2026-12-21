@@ -23,7 +23,12 @@ export const branches = [
   "Basket Clearer",
 ] as const;
 export const counters = ["Morning Linen", "Rainy Dusk", "Midnight Ramen"];
-export const outfits = ["Classic", "Sprout cap", "Chef & apron"];
+export const outfits = [
+  "Classic",
+  "Sprout cap",
+  "Chef & apron",
+  "Market headband",
+];
 export interface Playbox {
   theme: "light" | "dark" | "system";
   reduced: boolean;

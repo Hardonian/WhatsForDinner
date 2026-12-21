@@ -10,7 +10,11 @@ import {
   type Update,
 } from "./domain/hearth";
 import { Duel, Basket, Passport, Postcard, Reveal } from "./screens/Play";
-import { HearthEffects, useHearthEffects, ceramicChime } from "./components/hearthEffects";
+import {
+  HearthEffects,
+  useHearthEffects,
+  ceramicChime,
+} from "./components/hearthEffects";
 import { Settings } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -582,7 +586,9 @@ export function App() {
       savePantryCategories(cats);
       setReward({
         title: pick ? "Dinner served!" : "Basket cleared!",
-        detail: stamps.length ? "New in your passport" : "A little kitchen magic",
+        detail: stamps.length
+          ? "New in your passport"
+          : "A little kitchen magic",
         stamps,
         swept: pick ? rows.map((r) => r.ingredient) : [],
         names: pick ? [] : rows.map((r) => r.ingredient),
@@ -597,8 +603,13 @@ export function App() {
     setPantry(await adapter.pantry());
     await refreshPicks(adapter, cookTimeFilter, localLearning);
   };
-  const effects = useHearthEffects(box, settingsOpen,
-    pantry.filter(row => (row.quantity ?? 0) > 0 && rescue(box.expiry[row.id])).length);
+  const effects = useHearthEffects(
+    box,
+    settingsOpen,
+    pantry.filter(
+      (row) => (row.quantity ?? 0) > 0 && rescue(box.expiry[row.id]),
+    ).length,
+  );
   const back = () => open(null);
   const remainingListCount = (shoppingList?.items ?? []).filter(
     (i) => !i.checked,
@@ -641,141 +652,143 @@ export function App() {
 
         {/* Active Screen Content */}
         <HearthEffects.Provider value={effects}>
-        <main className="flex-1 px-4 pt-3">
-          {!sheet && activeTab === "pantry" && (
-            <PantryScreen
-              key={session}
-              box={box}
-              update={update}
-              pantry={pantry}
-              pantryCategories={pantryCategories}
-              profile={profile}
-              isMockMode={adapter.mode === "mock"}
-              onAddManual={handleAddManual}
-              onEditItem={handleEditPantryItem}
-              onRemoveItem={handleRemovePantryItem}
-              onScanImage={handleScanImage}
-              onConfirmScan={handleConfirmScan}
-              onSaveTaste={handleSaveTaste}
-              onSeedSamplePantry={handleSeedSamplePantry}
-              onGoToPicks={() => setActiveTab("picks")}
-            />
-          )}
+          <main className="flex-1 px-4 pt-3">
+            {!sheet && activeTab === "pantry" && (
+              <PantryScreen
+                key={session}
+                box={box}
+                update={update}
+                pantry={pantry}
+                pantryCategories={pantryCategories}
+                profile={profile}
+                isMockMode={adapter.mode === "mock"}
+                onAddManual={handleAddManual}
+                onEditItem={handleEditPantryItem}
+                onRemoveItem={handleRemovePantryItem}
+                onScanImage={handleScanImage}
+                onConfirmScan={handleConfirmScan}
+                onSaveTaste={handleSaveTaste}
+                onSeedSamplePantry={handleSeedSamplePantry}
+                onGoToPicks={() => setActiveTab("picks")}
+              />
+            )}
 
-          {!sheet && activeTab === "picks" && (
-            <TonightPicksScreen
-              picksResponse={safePicks}
-              duelReady={deck.length === 5}
-              basketReady={basket.length === 3}
-              launch={(game) => {
-                setToast(null);
-                open(game);
-              }}
-              loading={picksLoading}
-              cookTimeFilter={cookTimeFilter}
-              profile={profile}
-              localLearning={localLearning}
-              onChangeCookTime={handleChangeCookTime}
-              onSelectPick={handleSelectPick}
-              onSwapPick={(pick) => void handlePickFeedback(pick, "swap")}
-              onDismissPick={(pick) =>
-                void handlePickFeedback(pick, "not_tonight")
-              }
-              onResetFeedback={() => void handleResetFeedback()}
-              onEditPantry={() => setActiveTab("pantry")}
-            />
-          )}
+            {!sheet && activeTab === "picks" && (
+              <TonightPicksScreen
+                picksResponse={safePicks}
+                duelReady={deck.length === 5}
+                basketReady={basket.length === 3}
+                launch={(game) => {
+                  setToast(null);
+                  open(game);
+                }}
+                loading={picksLoading}
+                cookTimeFilter={cookTimeFilter}
+                profile={profile}
+                localLearning={localLearning}
+                onChangeCookTime={handleChangeCookTime}
+                onSelectPick={handleSelectPick}
+                onSwapPick={(pick) => void handlePickFeedback(pick, "swap")}
+                onDismissPick={(pick) =>
+                  void handlePickFeedback(pick, "not_tonight")
+                }
+                onResetFeedback={() => void handleResetFeedback()}
+                onEditPantry={() => setActiveTab("pantry")}
+              />
+            )}
 
-          {!sheet && activeTab === "passport" && (
-            <Passport
-              box={box}
-              update={update}
-              gallery={gallery}
-              select={handleSelectPick}
-            />
-          )}
-          {sheet && (
-            <fieldset disabled={busy} className="sheet">
-              {sheet === "duel" && (
-                <Duel
-                  deck={deck}
-                  back={back}
-                  select={handleSelectPick}
-                  outfit={box.outfit}
-                />
-              )}
-              {sheet === "basket" && (
-                <Basket
-                  items={basket}
-                  back={back}
-                  outfit={box.outfit}
-                  finish={() => finish(null)}
-                />
-              )}
-              {sheet === "recipe" && selectedPick && (
-                <CookViewScreen
-                  pick={selectedPick}
-                  finish={() => finish(selectedPick)}
-                  onBackToPicks={back}
-                  onAddMissingToList={handleAddMissingToList}
-                  onGoToShoppingList={() => {
-                    back();
-                    setActiveTab("list");
-                  }}
-                />
-              )}
-              {sheet === "reward" && (
-                <Reveal
-                  title={reward.title}
-                  detail={reward.detail}
-                  stamps={reward.stamps}
-                >
-                  {reward.swept.length > 0 && (
-                    <div className="sweep">
-                      {reward.swept.map((n) => (
-                        <span key={n}>{n} −1</span>
-                      ))}
-                    </div>
-                  )}
-                  {reward.names.length > 0 && <Postcard names={reward.names} />}
-                  <button
-                    className="secondary"
-                    onClick={() => {
+            {!sheet && activeTab === "passport" && (
+              <Passport
+                box={box}
+                update={update}
+                gallery={gallery}
+                select={handleSelectPick}
+              />
+            )}
+            {sheet && (
+              <fieldset disabled={busy} className="sheet">
+                {sheet === "duel" && (
+                  <Duel
+                    deck={deck}
+                    back={back}
+                    select={handleSelectPick}
+                    outfit={box.outfit}
+                  />
+                )}
+                {sheet === "basket" && (
+                  <Basket
+                    items={basket}
+                    back={back}
+                    outfit={box.outfit}
+                    finish={() => finish(null)}
+                  />
+                )}
+                {sheet === "recipe" && selectedPick && (
+                  <CookViewScreen
+                    pick={selectedPick}
+                    finish={() => finish(selectedPick)}
+                    onBackToPicks={back}
+                    onAddMissingToList={handleAddMissingToList}
+                    onGoToShoppingList={() => {
                       back();
-                      setActiveTab("passport");
+                      setActiveTab("list");
                     }}
+                  />
+                )}
+                {sheet === "reward" && (
+                  <Reveal
+                    title={reward.title}
+                    detail={reward.detail}
+                    stamps={reward.stamps}
                   >
-                    View Passport
-                  </button>
-                  <button
-                    className="secondary"
-                    onClick={() => {
-                      back();
-                      setActiveTab("picks");
-                    }}
-                  >
-                    Back to Tonight
-                  </button>
-                </Reveal>
-              )}
-            </fieldset>
-          )}
-          {!sheet && activeTab === "list" && (
-            <ShoppingListScreen
-              outfit={box.outfit}
-              list={shoppingList}
-              conflictNotice={conflictNotice}
-              onToggleItem={handleToggleShoppingItem}
-              onChangeQty={handleChangeShoppingQty}
-              onRemoveItem={handleRemoveShoppingItem}
-              onClearChecked={handleClearChecked}
-              onAddManualItem={handleAddManualShoppingItem}
-              onExportList={handleExportList}
-              onReloadConflict={handleReloadConflict}
-              onOpenSettings={() => setSettingsOpen(true)}
-            />
-          )}
-        </main>
+                    {reward.swept.length > 0 && (
+                      <div className="sweep">
+                        {reward.swept.map((n) => (
+                          <span key={n}>{n} −1</span>
+                        ))}
+                      </div>
+                    )}
+                    {reward.names.length > 0 && (
+                      <Postcard names={reward.names} />
+                    )}
+                    <button
+                      className="secondary"
+                      onClick={() => {
+                        back();
+                        setActiveTab("passport");
+                      }}
+                    >
+                      View Passport
+                    </button>
+                    <button
+                      className="secondary"
+                      onClick={() => {
+                        back();
+                        setActiveTab("picks");
+                      }}
+                    >
+                      Back to Tonight
+                    </button>
+                  </Reveal>
+                )}
+              </fieldset>
+            )}
+            {!sheet && activeTab === "list" && (
+              <ShoppingListScreen
+                outfit={box.outfit}
+                list={shoppingList}
+                conflictNotice={conflictNotice}
+                onToggleItem={handleToggleShoppingItem}
+                onChangeQty={handleChangeShoppingQty}
+                onRemoveItem={handleRemoveShoppingItem}
+                onClearChecked={handleClearChecked}
+                onAddManualItem={handleAddManualShoppingItem}
+                onExportList={handleExportList}
+                onReloadConflict={handleReloadConflict}
+                onOpenSettings={() => setSettingsOpen(true)}
+              />
+            )}
+          </main>
         </HearthEffects.Provider>
 
         {/* Floating Undo / Status Toast */}

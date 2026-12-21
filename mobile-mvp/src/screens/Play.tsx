@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Heart,
@@ -12,6 +12,7 @@ import {
   Handshake,
   LockKeyhole,
 } from "lucide-react";
+import { HearthEffects } from "../components/hearthEffects";
 import { Hearth } from "../components/Hearth";
 import { Foil } from "../components/Foil";
 import { SwipeCard } from "../components/SwipeCard";
@@ -64,18 +65,26 @@ export function Reveal({
         {Array.from({ length: 26 }, (_, i) => (
           <i
             key={i}
-            style={{
-              left: ((i * 37) % 100) + "%",
-              animationDelay: (i % 7) * 0.1 + "s",
-              background: ["#d94f30", "#3e6b4f", "#9b79bc", "#d99b26"][i % 4],
-            }}
+            style={
+              {
+                "--drift": (((i * 37) % 100) - 50) * 3.8 + "px",
+                animationDelay: (i % 7) * 0.1 + "s",
+                background: ["#d94f30", "#3e6b4f", "#9b79bc", "#d99b26"][i % 4],
+              } as React.CSSProperties
+            }
           />
         ))}
       </div>
-      <Hearth celebrate/>
+      <Hearth celebrate />
       <h2>{title}</h2>
       <small>{detail}</small>
-      {stamps.length>0 && <div className="tiles stamps awarded">{stamps.map(name=><Stamp name={name} key={name}/>)}</div>}
+      {stamps.length > 0 && (
+        <div className="tiles stamps awarded">
+          {stamps.map((name) => (
+            <Stamp name={name} key={name} />
+          ))}
+        </div>
+      )}
       {children}
     </section>
   );
@@ -120,12 +129,11 @@ export function Duel({
         {!winner && round < 10 && <Countdown seconds={60} />}
       </div>
       {winner ? (
-        <Reveal
-          title="It’s a match!"
-          detail="Dinner Duel  /  Showtime"
-        >
-          <Foil className="winner"><Dish title={winner.title} />
-          <h3>{winner.title}</h3></Foil>
+        <Reveal title="It’s a match!" detail="Dinner Duel  /  Showtime">
+          <Foil className="winner">
+            <Dish title={winner.title} />
+            <h3>{winner.title}</h3>
+          </Foil>
           <button className="cta" onClick={() => select(winner)}>
             Let’s Cook This
           </button>
@@ -186,6 +194,7 @@ export function Basket({
   outfit,
   finish,
 }: GameProps & { items: Ingredient[]; finish: () => void }) {
+  const { rescues } = useContext(HearthEffects)!;
   return (
     <div className="stage animate-screen-in">
       <div className="between">
@@ -196,15 +205,35 @@ export function Basket({
       <h2>Mystery Basket</h2>
       <section className="panel center challenge">
         <div className="cloche" aria-hidden="true">
-          <div className="dome"/>
-          {Array.from({length:12},(_,i)=><i key={i} style={{left: 5+(i*37%87)+"%",animationDelay: .51+(i%4)*.07+"s"}}/>)}
+          <div className="dome" />
+          {Array.from({ length: 12 }, (_, i) => (
+            <i
+              key={i}
+              style={{
+                left: 5 + ((i * 37) % 87) + "%",
+                animationDelay: 0.51 + (i % 4) * 0.07 + "s",
+              }}
+            />
+          ))}
         </div>
         <Braise mood="excited" outfit={outfit} />
-        <h3>Outsmart the Wilt Gremlin</h3>
-        <p>
-          Give these three a second act. Can you turn one into a topping and
-          bring the others together in a bowl?
-        </p>
+        {rescues ? (
+          <>
+            <h3>Outsmart the Wilt Gremlin</h3>
+            <p>
+              Give these three a second act. Can you turn one into a topping and
+              bring the others together in a bowl?
+            </p>
+          </>
+        ) : (
+          <>
+            <h3>The Takeout Temptation</h3>
+            <p>
+              Make a house special with these three. Give it a name worthy of a
+              spot on the menu.
+            </p>
+          </>
+        )}
         <div className="tiles">
           {items.map((i) => (
             <div key={i.id}>
@@ -244,55 +273,56 @@ export function Postcard({ names }: { names: string[] }) {
   return (
     <>
       <Foil>
-      <svg xmlns="http://www.w3.org/2000/svg"
-        ref={ref}
-        viewBox="0 0 320 208"
-        className="postcard"
-        role="img"
-        aria-label="Mystery Basket postcard"
-      >
-        <defs>
-          <linearGradient id="pearl" x2="1" y2="1">
-            <stop stopColor="#f8eaff" />
-            <stop offset=".55" stopColor="#fff8e8" />
-            <stop offset="1" stopColor="#ffc8a8" />
-          </linearGradient>
-        </defs>
-        <rect width="320" height="208" rx="16" fill="url(#pearl)" />
-        <rect
-          x="9"
-          y="9"
-          width="302"
-          height="190"
-          rx="10"
-          fill="none"
-          stroke="#956344"
-          strokeDasharray="4 3"
-        />
-        <g textAnchor="middle" fill="#482819" fontFamily="Georgia,serif">
-          <text x="160" y="34" fontSize="12" letterSpacing="3">
-            HEARTHLINE
-          </text>
-          <path d="M103 88a57 34 0 0 0 114 0" fill="#cc4829" />
-          {names.map((n, i) => (
-            <g key={n} transform={`translate(${96 + i * 42} 51)`}>
-              <svg width="48" height="44">
-                <Produce name={n} />
-              </svg>
-            </g>
-          ))}
-          <text x="160" y="148" fontSize="24">
-            The midnight trio
-          </text>
-          <text
-            x="160"
-            y="175"
-            fontSize={Math.min(13, 495 / names.join(" • ").length)}
-          >
-            {names.join(" • ")}
-          </text>
-        </g>
-      </svg>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          ref={ref}
+          viewBox="0 0 320 208"
+          className="postcard"
+          role="img"
+          aria-label="Mystery Basket postcard"
+        >
+          <defs>
+            <linearGradient id="pearl" x2="1" y2="1">
+              <stop stopColor="#f8eaff" />
+              <stop offset=".55" stopColor="#fff8e8" />
+              <stop offset="1" stopColor="#ffc8a8" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="208" rx="16" fill="url(#pearl)" />
+          <rect
+            x="9"
+            y="9"
+            width="302"
+            height="190"
+            rx="10"
+            fill="none"
+            stroke="#956344"
+            strokeDasharray="4 3"
+          />
+          <g textAnchor="middle" fill="#482819" fontFamily="Georgia,serif">
+            <text x="160" y="34" fontSize="12" letterSpacing="3">
+              HEARTHLINE
+            </text>
+            <path d="M103 88a57 34 0 0 0 114 0" fill="#cc4829" />
+            {names.map((n, i) => (
+              <g key={n} transform={`translate(${96 + i * 42} 51)`}>
+                <svg width="48" height="44">
+                  <Produce name={n} />
+                </svg>
+              </g>
+            ))}
+            <text x="160" y="148" fontSize="24">
+              The midnight trio
+            </text>
+            <text
+              x="160"
+              y="175"
+              fontSize={Math.min(13, 495 / names.join(" • ").length)}
+            >
+              {names.join(" • ")}
+            </text>
+          </g>
+        </svg>
       </Foil>
       <button className="cta" onClick={download}>
         <Download size={18} />
@@ -311,11 +341,17 @@ const hints = [
   "Cook a match",
   "Clear a basket",
 ];
-function Stamp({name}:{name:string}) {
-  const Icon=icons[branches.findIndex(b=>b===name)];
-  return <Foil className="earned">
-    <span><Icon /></span>{name}<p>Stamped</p>
-  </Foil>;
+function Stamp({ name }: { name: string }) {
+  const Icon = icons[branches.findIndex((b) => b === name)];
+  return (
+    <Foil className="earned">
+      <span>
+        <Icon />
+      </span>
+      {name}
+      <p>Stamped</p>
+    </Foil>
+  );
 }
 export function Passport({
   box,
@@ -331,14 +367,15 @@ export function Passport({
   return (
     <div className="stage animate-screen-in">
       <small>
-        {box.stamps.length} of 6 stamps · {box.dishes.length} dishes
+        {box.stamps.length} of 6 stamps · {box.dishes.length}{" "}
+        {box.dishes.length === 1 ? "dish" : "dishes"}
       </small>
       <h2>Flavor Passport</h2>
       <Hearth />
       <div className="tiles stamps">
         {branches.map((b, i) => {
           const Icon = icons[i];
-          if(box.stamps.includes(b)) return <Stamp key={b} name={b}/>;
+          if (box.stamps.includes(b)) return <Stamp key={b} name={b} />;
           return (
             <div key={b}>
               <span>
@@ -355,7 +392,7 @@ export function Passport({
         <div className="between">
           <div>
             <h3>Make it yours</h3>
-            <p>Each new stamp unlocks a look.</p>
+            <p>Collect stamps to unlock new looks.</p>
           </div>
           <Braise
             outfit={box.outfit}
@@ -393,18 +430,20 @@ export function Passport({
       <h3>Cook’s Nook</h3>
       {!gallery.length && <p>No postcards match your current preferences.</p>}
       {gallery.slice(0, 2).map((p) => (
-        <Foil key={p.id}><article className="panel nook">
-          <Dish title={p.title} />
-          <small>Made with pantry swaps</small>
-          <h3>{p.title}</h3>
-          <p>
-            {p.matched_ingredients.length}/{p.ingredients.length} on hand ·{" "}
-            {p.cook_time_minutes} min
-          </p>
-          <button className="secondary" onClick={() => select(p)}>
-            Try with my pantry
-          </button>
-        </article></Foil>
+        <Foil key={p.id}>
+          <article className="panel nook">
+            <Dish title={p.title} />
+            <small>Made with pantry swaps</small>
+            <h3>{p.title}</h3>
+            <p>
+              {p.matched_ingredients.length}/{p.ingredients.length} on hand ·{" "}
+              {p.cook_time_minutes} min
+            </p>
+            <button className="secondary" onClick={() => select(p)}>
+              Try with my pantry
+            </button>
+          </article>
+        </Foil>
       ))}
     </div>
   );

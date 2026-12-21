@@ -7,18 +7,28 @@ function subscribe(change: () => void) {
   return () => motion.removeEventListener("change", change);
 }
 
-export function useHearthEffects(box: Playbox, paused: boolean, rescues: number) {
+export function useHearthEffects(
+  box: Playbox,
+  paused: boolean,
+  rescues: number,
+) {
   const [failed, fail] = useState(false);
   const deviceReduced = useSyncExternalStore(subscribe, () => motion.matches);
   const reduced = deviceReduced || box.reduced;
   return {
-    counter: box.counter, outfit: box.outfit, rescues, paused, reduced,
+    counter: box.counter,
+    outfit: box.outfit,
+    rescues,
+    paused,
+    reduced,
     flat: reduced || failed || !window.WebGL2RenderingContext,
     fail,
   };
 }
 
-export const HearthEffects = createContext<ReturnType<typeof useHearthEffects> | null>(null);
+export const HearthEffects = createContext<ReturnType<
+  typeof useHearthEffects
+> | null>(null);
 
 // Two damped partials, synthesized only when the cook opts in.
 export function ceramicChime() {
@@ -31,7 +41,10 @@ export function ceramicChime() {
       const gain = context.createGain();
       tone.frequency.value = frequency;
       gain.gain.setValueAtTime(0, now);
-      gain.gain.linearRampToValueAtTime(frequency === 880 ? 0.045 : 0.014, now + 0.008);
+      gain.gain.linearRampToValueAtTime(
+        frequency === 880 ? 0.045 : 0.014,
+        now + 0.008,
+      );
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
       tone.connect(gain).connect(context.destination);
       tone.start(now);

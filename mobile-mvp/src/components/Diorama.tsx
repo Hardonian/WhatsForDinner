@@ -2,22 +2,35 @@ import { useContext, useEffect, useRef } from "react";
 import { HearthEffects } from "./hearthEffects";
 import { createHearth } from "./hearthRenderer";
 
-export default function Diorama({celebrate}: {celebrate:boolean}) {
+export default function Diorama({ celebrate }: { celebrate: boolean }) {
   const host = useRef<HTMLButtonElement>(null);
-  const {counter, outfit, rescues, paused, fail} = useContext(HearthEffects)!;
-  const state = useRef({counter, outfit, rescues, paused});
+  const { counter, outfit, rescues, paused, fail } = useContext(HearthEffects)!;
+  const state = useRef({ counter, outfit, rescues, paused });
   const sync = useRef<() => void>(() => {});
   useEffect(() => {
-    state.current = {counter, outfit, rescues, paused};
+    state.current = { counter, outfit, rescues, paused };
     sync.current();
-  },[counter,outfit,rescues,paused]);
+  }, [counter, outfit, rescues, paused]);
 
   useEffect(() => {
     const button = host.current!;
     // Each mount (including a StrictMode remount) owns a fresh context.
     const canvas = document.createElement("canvas");
-    const gl = canvas.getContext("webgl2", {alpha:true,antialias:true,powerPreference:"low-power"});
-    if(!gl) {fail(true);return;}
+    let gl: WebGL2RenderingContext | null;
+    try {
+      gl = canvas.getContext("webgl2", {
+        alpha: true,
+        antialias: true,
+        powerPreference: "low-power",
+      });
+    } catch {
+      fail(true);
+      return;
+    }
+    if (!gl) {
+      fail(true);
+      return;
+    }
     let scene: ReturnType<typeof createHearth>;
     try {
       scene = createHearth(gl, celebrate);
@@ -27,95 +40,125 @@ export default function Diorama({celebrate}: {celebrate:boolean}) {
       return;
     }
     button.appendChild(canvas);
-    let frame = 0, last = 0, visible = false, lost = false;
+    let frame = 0,
+      last = 0,
+      visible = false,
+      lost = false,
+      warmed = false;
     function render(now: number) {
-      const dt = last ? Math.min((now-last)/1000,.05) : 1/60;
+      const { counter, outfit, rescues } = state.current;
+      // Some drivers compile on the first draw. Leave the SVG in place until
+      // that draw completes, before starting the 1.2 second celebration.
+      if (!warmed) {
+        scene.draw(0, counter, outfit, rescues);
+        warmed = true;
+        frame = requestAnimationFrame(render);
+        return;
+      }
+      const dt = last ? Math.min((now - last) / 1000, 0.05) : 1 / 60;
       last = now;
-      const {counter,outfit,rescues} = state.current;
-      scene.draw(dt,counter,outfit,rescues);
-      button.dataset.ready = "true";
+      if (!button.dataset.ready) button.dataset.ready = "true";
+      scene.draw(dt, counter, outfit, rescues);
       frame = requestAnimationFrame(render);
     }
     const update = () => {
-      const show = !lost && visible && !document.hidden && !state.current.paused;
-      if(show && !frame) frame = requestAnimationFrame(render);
-      if(!show) {
+      const show =
+        !lost && visible && !document.hidden && !state.current.paused;
+      if (show && !frame) frame = requestAnimationFrame(render);
+      if (!show) {
         cancelAnimationFrame(frame);
         frame = last = 0;
       }
     };
     sync.current = update;
-    const observer = new IntersectionObserver(([entry])=>{
+    const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
       update();
     });
     observer.observe(button);
-    const resize = new ResizeObserver(()=>{
-      const ratio = Math.min(window.devicePixelRatio,2);
-      canvas.width = Math.max(1,Math.round(button.clientWidth*ratio));
-      canvas.height = Math.max(1,Math.round(button.clientHeight*ratio));
-      scene.resize(canvas.width,canvas.height);
+    const resize = new ResizeObserver(() => {
+      const ratio = Math.min(window.devicePixelRatio, 2);
+      canvas.width = Math.max(1, Math.round(button.clientWidth * ratio));
+      canvas.height = Math.max(1, Math.round(button.clientHeight * ratio));
+      scene.resize(canvas.width, canvas.height);
     });
     resize.observe(button);
-    function onLoss(){
+    function onLoss() {
       lost = true;
       update();
       fail(true);
     }
-    canvas.addEventListener("webglcontextlost",onLoss);
-    document.addEventListener("visibilitychange",update);
+    canvas.addEventListener("webglcontextlost", onLoss);
+    document.addEventListener("visibilitychange", update);
 
     const { input } = scene;
-    let drag: {x:number;y:number;id:number;distance:number}|undefined;
-    function down(e:PointerEvent) {
-      if(!e.isPrimary || e.button!==0) return;
+    let drag:
+      { x: number; y: number; id: number; distance: number } | undefined;
+    function down(e: PointerEvent) {
+      if (!e.isPrimary || e.button !== 0) return;
       button.setPointerCapture(e.pointerId);
-      drag = {x:e.clientX,y:e.clientY,id:e.pointerId,distance:0};
+      drag = { x: e.clientX, y: e.clientY, id: e.pointerId, distance: 0 };
     }
-    function move(e:PointerEvent) {
-      if(!e.isPrimary) return;
+    function move(e: PointerEvent) {
+      if (!e.isPrimary) return;
       const bounds = button.getBoundingClientRect();
-      const clamp = (x:number)=>Math.max(-1,Math.min(1,x));
-      input.x = clamp((e.clientX-bounds.left-bounds.width/2)/65);
-      input.y = clamp((bounds.top+bounds.height/2-e.clientY)/45);
-      if(!drag || e.pointerId!==drag.id) return;
-      const x = e.clientX-drag.x, y=e.clientY-drag.y;
-      drag.distance = Math.max(drag.distance, Math.hypot(x,y));
-      input.yaw = Math.PI*clamp(x/136);
-      input.pitch = .22*clamp(y/70);
+      const clamp = (x: number) => Math.max(-1, Math.min(1, x));
+      input.x = clamp((e.clientX - bounds.left - bounds.width / 2) / 65);
+      input.y = clamp((bounds.top + bounds.height / 2 - e.clientY) / 45);
+      if (!drag || e.pointerId !== drag.id) return;
+      const x = e.clientX - drag.x,
+        y = e.clientY - drag.y;
+      drag.distance = Math.max(drag.distance, Math.hypot(x, y));
+      input.yaw = Math.PI * clamp(x / 136);
+      input.pitch = 0.22 * clamp(y / 70);
     }
     function reset() {
       drag = undefined;
       input.x = input.y = input.yaw = input.pitch = 0;
     }
-    function up(e:PointerEvent) {
-      if(drag?.id!==e.pointerId) return;
-      if(drag.distance<7) input.tap();
+    function up(e: PointerEvent) {
+      if (drag?.id !== e.pointerId) return;
+      if (drag.distance < 7) input.tap();
       reset();
     }
-    function leave(){ if(!drag) reset(); }
+    function leave() {
+      if (!drag) reset();
+    }
     const events = new AbortController();
-    const options = {signal:events.signal};
-    button.addEventListener("click",e=>{ if(e.detail===0) input.tap(); },options);
-    button.addEventListener("pointerdown",down,options);
-    button.addEventListener("pointermove",move,options);
-    button.addEventListener("pointerup",up,options);
-    button.addEventListener("pointerleave",leave,options);
-    button.addEventListener("lostpointercapture",reset,options);
-    return ()=>{
-      sync.current = ()=>{};
+    const options = { signal: events.signal };
+    button.addEventListener(
+      "click",
+      (e) => {
+        if (e.detail === 0) input.tap();
+      },
+      options,
+    );
+    button.addEventListener("pointerdown", down, options);
+    button.addEventListener("pointermove", move, options);
+    button.addEventListener("pointerup", up, options);
+    button.addEventListener("pointerleave", leave, options);
+    button.addEventListener("lostpointercapture", reset, options);
+    return () => {
+      sync.current = () => {};
       cancelAnimationFrame(frame);
       events.abort();
       observer.disconnect();
       resize.disconnect();
-      document.removeEventListener("visibilitychange",update);
-      canvas.removeEventListener("webglcontextlost",onLoss);
+      document.removeEventListener("visibilitychange", update);
+      canvas.removeEventListener("webglcontextlost", onLoss);
       scene.dispose();
-      if(!lost && !gl.isContextLost()) gl.getExtension("WEBGL_lose_context")?.loseContext();
+      if (!lost && !gl.isContextLost())
+        gl.getExtension("WEBGL_lose_context")?.loseContext();
       canvas.remove();
       delete button.dataset.ready;
     };
-  },[celebrate, fail]);
-  return <button type="button" className="diorama" ref={host}
-    aria-label="Play with Braise. Drag to turn or tap to hop."/>;
+  }, [celebrate, fail]);
+  return (
+    <button
+      type="button"
+      className="diorama"
+      ref={host}
+      aria-label="Play with Braise. Drag to turn or tap to hop."
+    />
+  );
 }

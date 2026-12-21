@@ -108,8 +108,11 @@ export function SettingsModal({
             >
               Reduce motion · {box.reduced ? "On" : "Follow device"}
             </button>
-            <button className="line" aria-pressed={box.quiet}
-              onClick={() => update({ quiet: !box.quiet })}>
+            <button
+              className="line"
+              aria-pressed={box.quiet}
+              onClick={() => update({ quiet: !box.quiet })}
+            >
               Quiet mode · {box.quiet ? "On" : "Off · Stamp chimes"}
             </button>
           </section>

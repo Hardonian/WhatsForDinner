@@ -61,6 +61,13 @@ export function Braise({
             d="M16 43Q60 57 104 43M27 35l6 8m6-12 7 14m9-16 6 17m9-16 6 15m8-12 5 10"
           />
           <path fill="#d95531" d="M48 30Q46 15 60 15T72 30Z" />
+          {outfit === 3 && (
+            <g fill="#ce3431">
+              <path d="M15 41Q60 53 105 41V51Q60 65 15 51Z" />
+              <path d="M92 42Q68 26 80 19L92 36Q108 14 114 28Z" />
+              <circle cx="92" cy="41" r="6" fill="#ffcc58" />
+            </g>
+          )}
           {outfit === 1 && (
             <path
               fill="#75a355"

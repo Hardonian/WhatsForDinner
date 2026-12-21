@@ -495,6 +495,8 @@ try {
         .getAttribute("aria-pressed"),
       "true",
     );
+    await page.getByRole("button", { name: "Rainy Dusk" }).click();
+    assert.equal(await page.locator(".hearth").getAttribute("data-counter"), "1");
     console.log(
       `✔ Step 5 passed: Disclaimer visible above fold (y=${Math.round(disclaimerBox.y)}..${Math.round(disclaimerBox.y + disclaimerBox.height)}px), Focus Cook Mode timer toggled, Mark Cooked! unlocked ${earnedCount} Passport stamp(s)`,
     );
@@ -637,6 +639,10 @@ try {
       true,
       "Expected Sprout cap unlock to be locked again after wipe",
     );
+    assert.equal(await page.locator(".hearth").getAttribute("data-counter"), "0");
+    for (const option of [/Rainy Dusk/, /Midnight Ramen/, /Chef & apron/, /Market headband/]) {
+      assert.ok(await page.getByRole("button", {name: option}).isDisabled());
+    }
     const postWipeThemeAndStorage = await page.evaluate(() => ({
       theme: document.documentElement.dataset.theme,
       hasHearthlineKey: Object.keys(localStorage).some((k) =>
