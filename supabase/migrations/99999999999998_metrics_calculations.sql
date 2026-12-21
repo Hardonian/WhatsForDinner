@@ -259,6 +259,12 @@ DECLARE
   v_mrr NUMERIC;
   v_arpu NUMERIC;
   v_paying_users BIGINT;
+  v_total_costs NUMERIC;
+  v_avg_months_active NUMERIC;
+  v_avg_ltv NUMERIC;
+  v_estimated_cac NUMERIC;
+  v_ltv_cac_ratio NUMERIC;
+  v_payback_period_months NUMERIC;
   v_infrastructure_costs NUMERIC := 50; -- Estimated monthly infrastructure costs
   v_ai_costs NUMERIC := 0; -- Will be calculated from usage_logs if exists
   v_gross_margin NUMERIC := 0.85; -- 85% gross margin assumption

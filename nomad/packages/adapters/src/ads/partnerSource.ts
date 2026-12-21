@@ -53,8 +53,7 @@ export async function fetchPartnerCreatives(
       is_minor: String(context.isMinor || false),
     });
 
-    // Add targeting filters if available
-    if (context.flags?.tags) {
+    if ('tags' in context.flags && Array.isArray(context.flags.tags)) {
       params.append('tags', JSON.stringify(context.flags.tags));
     }
 

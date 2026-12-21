@@ -12,16 +12,7 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "jsx": "react-jsx",
-    "incremental": true,
-    "baseUrl": ".",
-    "paths": {
-      "@nomad/config": ["./packages/config/src"],
-      "@nomad/data": ["./packages/data/src"],
-      "@nomad/ui": ["./packages/ui/src"],
-      "@nomad/adapters": ["./packages/adapters/src"],
-      "@nomad/analytics": ["./packages/analytics/src"],
-      "@nomad/i18n": ["./packages/i18n/src"]
-    }
+    "incremental": true
   },
   "include": ["**/*.ts", "**/*.tsx"],
   "exclude": ["node_modules", "**/node_modules", "**/dist", "**/build", "**/.next"]

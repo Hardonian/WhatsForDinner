@@ -24,7 +24,7 @@ export const UserPreferencesSchema = z.object({
     mealReminders: z.boolean().default(true),
     waterReminders: z.boolean().default(true),
     familyMessages: z.boolean().default(true),
-  }).default({}),
+  }).prefault({}),
 });
 
 export const UserSchema = z.object({
@@ -51,7 +51,7 @@ export const HouseholdSchema = z.object({
   settings: z.object({
     parentalControls: z.boolean().default(false),
     allowMinorMessaging: z.boolean().default(false),
-  }).default({}),
+  }).prefault({}),
 }).merge(AuditFieldsSchema);
 
 export type Household = z.infer<typeof HouseholdSchema>;
@@ -90,7 +90,7 @@ export const RecipeSchema = z.object({
   media: z.object({
     images: z.array(z.string().url()).default([]),
     video: z.string().url().optional(),
-  }).default({}),
+  }).prefault({}),
   steps: z.array(z.string()),
   ingredients: z.array(z.object({
     name: z.string(),
@@ -121,6 +121,7 @@ export const GroceryItemSchema = z.object({
   qty: z.number().default(1),
   unit: z.string().optional(),
   checked: z.boolean().default(false),
+  updatedAt: z.string().datetime().optional(),
   notes: z.string().optional(),
   recipeId: z.string().uuid().optional(),
 });
@@ -155,7 +156,7 @@ export const HealthMetricSchema = z.object({
   unit: z.string(),
   ts: z.string().datetime(),
   source: z.enum(['manual', 'wearable', 'app']).default('manual'),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 }).merge(AuditFieldsSchema);
 
 export type HealthMetric = z.infer<typeof HealthMetricSchema>;

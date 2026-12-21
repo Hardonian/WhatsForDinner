@@ -1,4 +1,4 @@
-import i18next from 'i18next';
+import i18next, { type TOptions } from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import { en } from './locales/en';
 import { fr } from './locales/fr';
@@ -32,7 +32,7 @@ export async function initI18n(config: I18nConfig = {}): Promise<void> {
     });
 }
 
-export function t(key: string, options?: Record<string, unknown>): string {
+export function t(key: string, options: TOptions = {}): string {
   return i18next.t(key, options);
 }
 
@@ -63,7 +63,7 @@ export type TranslationKey =
 
 export function useT() {
   return {
-    t: (key: TranslationKey | string, options?: Record<string, unknown>) =>
+    t: (key: TranslationKey | string, options: TOptions = {}) =>
       i18next.t(key, options),
     i18n: i18next,
     ready: i18next.isInitialized,

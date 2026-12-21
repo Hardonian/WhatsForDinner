@@ -1,0 +1,89 @@
+// Database-facing fields match their named source. See MVP_API_CONTRACT.md for deployment prerequisites.
+
+/** Legacy pantry_items row projection. Storage uses an integer quantity. */
+export interface Ingredient {
+  id: number;
+  user_id: string;
+  ingredient: string;
+  quantity: number | null;
+}
+
+/** Root meal_prefs row. Defaults alone do not make the SQL columns non-null. */
+export interface TasteProfile {
+  user_id: string;
+  cuisines: string[] | null;
+  diet: string | null;
+  allergies: AllergenFlag[] | null;
+  cook_time_minutes: number | null;
+  updated_at: string | null;
+}
+
+/** User-entered element of meal_prefs.allergies, not an AI safety verdict. */
+export type AllergenFlag = string;
+
+/** Existing grocery_lists.items element in packages/server/src/db/schema.ts. */
+export interface ShoppingItem {
+  title: string;
+  qty: number;
+  unit: string;
+  checked: boolean;
+}
+
+/** Public projection of the existing grocery_lists row. */
+export interface ShoppingList {
+  id: string;
+  name: string | null;
+  items: ShoppingItem[];
+  updated_at: string;
+}
+
+export interface UpdateShoppingList {
+  name?: string | null;
+  items: ShoppingItem[];
+  updated_at: string;
+}
+
+/** Adapter result combining recipe fields and explicit match metadata. */
+export interface DinnerPick {
+  id: string;
+  title: string;
+  ingredients: string[];
+  steps: string[];
+  cook_time_minutes: number;
+  matched_ingredients: string[];
+  missing_items: ShoppingItem[];
+  dietary_flags: string[];
+  allergen_flags: AllergenFlag[];
+}
+
+export type DinnerPicks = [DinnerPick, DinnerPick, DinnerPick];
+
+export interface GenerateDinnerPicksRequest {
+  cook_time_minutes?: number;
+  exclude_pick_ids?: string[];
+}
+
+export type GenerateDinnerPicksResponse =
+  | { status: "ok"; picks: DinnerPicks }
+  | { status: "insufficient_matches"; picks: [] };
+
+/** Existing scan wire names, used by the authenticated OCR adapter. */
+export interface DetectedIngredient {
+  id: string;
+  name: string;
+  quantity: number;
+  unit: string;
+  category: string;
+  confidence: number;
+  estimatedExpiryDate: string;
+}
+
+export interface ScanPantryRequest {
+  imageBase64: string;
+  imageType: "fridge_photo" | "receipt";
+}
+
+export interface ScanPantryResponse {
+  success: true;
+  detectedItems: DetectedIngredient[];
+}

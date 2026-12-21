@@ -109,3 +109,9 @@ build/
 # Turbo
 .turbo/
 **/.turbo/
+
+# Local environment files and Expo exports
+.env.*
+!.env.example
+!.env.*.example
+/apps/mobile/dist/

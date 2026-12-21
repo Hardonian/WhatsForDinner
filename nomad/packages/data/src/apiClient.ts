@@ -65,7 +65,7 @@ class ApiClient {
 
         // Handle 304 Not Modified
         if (error.response?.status === 304) {
-          return { data: this.getCachedResponse(error.config.url || '') };
+          return { data: this.getCachedResponse(error.config?.url || '') };
         }
 
         return Promise.reject(this.normalizeError(error));

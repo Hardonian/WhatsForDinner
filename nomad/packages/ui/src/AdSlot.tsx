@@ -26,27 +26,17 @@ export function AdSlot({
   const [houseAd, setHouseAd] = useState<ReturnType<typeof houseAdRenderer.render> | null>(null);
 
   useEffect(() => {
-    const adDecision = adEngine.decide({
-      screen: 'unknown',
-      slot,
-      flags,
-      consent,
-      networkStatus,
-      userPlan,
-    });
-
-    setDecision(adDecision);
-
-    if (adDecision.type === 'house' && adDecision.placementProps?.houseAdId) {
-      const ad = getHouseAd(adDecision.placementProps.houseAdId);
-      if (ad) {
-        setHouseAd(houseAdRenderer.render(ad));
-      }
-    }
-
-    if (adDecision.type !== 'none') {
-      adEngine.recordImpression(slot);
-    }
+    let active = true;
+    void adEngine.decide({ screen: 'unknown', slot, flags, consent, networkStatus, userPlan })
+      .then((adDecision) => {
+        if (!active) return;
+        setDecision(adDecision);
+        const id = adDecision.placementProps?.houseAdId;
+        const ad = adDecision.type === 'house' && id ? getHouseAd(id) : null;
+        setHouseAd(ad ? houseAdRenderer.render(ad) : null);
+        if (adDecision.type !== 'none') adEngine.recordImpression(slot);
+      });
+    return () => { active = false; };
   }, [slot, flags, consent, userPlan, networkStatus]);
 
   if (!decision || decision.type === 'none') {

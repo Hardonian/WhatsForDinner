@@ -4,10 +4,12 @@
 This guide explains how to set up automated secret scanning in CI/CD pipelines to prevent accidental exposure of sensitive information.
 
 ## Current Status
-- [x] Secret scanning script exists (`scripts/secrets-scan.mjs`)
-- [ ] CI/CD integration configured
-- [ ] Pre-commit hooks configured
-- [ ] Automated alerts set up
+
+- The root pre-commit configuration scans the staged Git snapshot and reports only redacted locations for JWT literals. Run `pre-commit install` from the checkout to enable it locally.
+- PR Quality Gates runs the JWT check against the committed PR snapshot. Require the **Secrets Scanning** PR job in branch protection. The scheduled security workflow also runs Gitleaks and TruffleHog.
+- Local env variants and new Expo exports are ignored. A Git ignore rule does not cover an already tracked file or a forced add. Keep checkpoints, bundles, and real environment values out of version control.
+
+When a provider confirms a genuine historical credential, record the repository location and credential class only. Revoke or rotate with that provider, update authorized consumers through their secret stores, verify new credentials and revocation, review access logs from first exposure through revocation, and close the alert only once verified. A legacy Supabase service-role JWT may require rotation of its signing secret and a coordinated refresh of dependent API keys and sessions. A confirmed public Supabase anon key still requires reviewing RLS and usage restrictions with the project owner. Do not put credential values in incident notes.
 
 ## Existing Secret Scanning
 

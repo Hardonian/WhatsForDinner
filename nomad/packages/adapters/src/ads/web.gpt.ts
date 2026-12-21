@@ -37,15 +37,16 @@ export class GPTManager {
     document.head.appendChild(script);
 
     script.onload = () => {
-      if (window.googletag) {
-        window.googletag.cmd.push(() => {
-          window.googletag.pubads().enableSingleRequest(
+      const gpt = window.googletag;
+      if (gpt) {
+        gpt.cmd.push(() => {
+          gpt.pubads().enableSingleRequest(
             config.enableSingleRequest ?? true
           );
-          window.googletag.pubads().enableAsyncRendering(
+          gpt.pubads().enableAsyncRendering(
             config.enableAsyncRendering ?? true
           );
-          window.googletag.enableServices();
+          gpt.enableServices();
         });
       }
     };
@@ -54,16 +55,16 @@ export class GPTManager {
   }
 
   defineSlot(slot: GPTSlot): void {
-    if (typeof window === 'undefined' || !window.googletag) {
+    const gpt = typeof window === 'undefined' ? undefined : window.googletag;
+    if (!gpt) {
       return;
     }
 
     this.slots.set(slot.divId, slot);
 
-    window.googletag.cmd.push(() => {
-      const gptSlot = window.googletag
-        .defineSlot(slot.adUnitPath, slot.size, slot.divId)
-        .addService(window.googletag.pubads());
+    gpt.cmd.push(() => {
+      const gptSlot = gpt.defineSlot(slot.adUnitPath, slot.size, slot.divId);
+      gptSlot?.addService(gpt.pubads());
 
       if (gptSlot) {
         // Set targeting if needed
@@ -73,48 +74,51 @@ export class GPTManager {
   }
 
   display(divId: string): void {
-    if (typeof window === 'undefined' || !window.googletag) {
+    const gpt = typeof window === 'undefined' ? undefined : window.googletag;
+    if (!gpt) {
       return;
     }
 
     const slot = this.slots.get(divId);
     if (!slot) {
-      logger.warn('Slot ${divId} not defined');
+      logger.warn(`Slot ${divId} not defined`);
       return;
     }
 
-    window.googletag.cmd.push(() => {
-      window.googletag.display(divId);
+    gpt.cmd.push(() => {
+      gpt.display(divId);
     });
   }
 
   refresh(divId?: string): void {
-    if (typeof window === 'undefined' || !window.googletag) {
+    const gpt = typeof window === 'undefined' ? undefined : window.googletag;
+    if (!gpt) {
       return;
     }
 
-    window.googletag.cmd.push(() => {
+    gpt.cmd.push(() => {
       if (divId) {
         const slot = this.slots.get(divId);
         if (slot) {
-          window.googletag.pubads().refresh([window.googletag.pubads().getSlots().find(s => s.getSlotElementId() === divId)]);
+          gpt.pubads().refresh([gpt.pubads().getSlots().find(s => s.getSlotElementId() === divId)]);
         }
       } else {
-        window.googletag.pubads().refresh();
+        gpt.pubads().refresh();
       }
     });
   }
 
   destroySlot(divId: string): void {
-    if (typeof window === 'undefined' || !window.googletag) {
+    const gpt = typeof window === 'undefined' ? undefined : window.googletag;
+    if (!gpt) {
       return;
     }
 
-    window.googletag.cmd.push(() => {
-      const slots = window.googletag.pubads().getSlots();
+    gpt.cmd.push(() => {
+      const slots = gpt.pubads().getSlots();
       const slot = slots.find((s) => s.getSlotElementId() === divId);
       if (slot) {
-        window.googletag.destroySlots([slot]);
+        gpt.destroySlots([slot]);
       }
     });
 
@@ -134,7 +138,8 @@ declare global {
         refresh: (slots?: unknown[]) => void;
         getSlots: () => Array<{ getSlotElementId: () => string }>;
       };
-      defineSlot: (path: string, size: [number, number] | Array<[number, number]>, divId: string) => unknown;
+      enableServices: () => void;
+      defineSlot: (path: string, size: [number, number] | Array<[number, number]>, divId: string) => { addService(service: unknown): void; setTargeting(key: string, value: string): void } | null;
       display: (divId: string) => void;
       destroySlots: (slots: unknown[]) => void;
     };

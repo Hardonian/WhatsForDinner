@@ -40,7 +40,7 @@ export function Button({
     transition: 'all 0.2s',
   };
 
-  const variantStyles: Record<ButtonProps['variant'], React.CSSProperties> = {
+  const variantStyles: Record<NonNullable<ButtonProps['variant']>, React.CSSProperties> = {
     primary: {
       backgroundColor: '#10b981',
       color: 'white',
@@ -60,7 +60,7 @@ export function Button({
     },
   };
 
-  const sizeStyles: Record<ButtonProps['size'], React.CSSProperties> = {
+  const sizeStyles: Record<NonNullable<ButtonProps['size']>, React.CSSProperties> = {
     sm: { padding: '6px 12px', fontSize: '14px' },
     md: { padding: '10px 20px', fontSize: '16px' },
     lg: { padding: '14px 28px', fontSize: '18px' },

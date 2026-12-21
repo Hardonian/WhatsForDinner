@@ -53,7 +53,7 @@ export class AdEngine {
   private frequencyCaps = new Map<string, { count: number; lastReset: number }>();
   private readonly FREQUENCY_CAP_WINDOW = 3600; // 1 hour
 
-  decide(context: AdContext): AdDecision {
+  async decide(context: AdContext): Promise<AdDecision> {
     // Premium users: no ads
     if (context.userPlan === 'premium' || context.userPlan === 'family') {
       return { type: 'none' };
@@ -86,12 +86,8 @@ export class AdEngine {
     }
 
     // Try partner marketplace first (if enabled)
-    if (context.flags?.ads && context.consent && context.userPlan !== 'premium') {
-      const partnerAd = await this.selectPartnerAd(context);
-      if (partnerAd) {
-        return partnerAd;
-      }
-    }
+    const partnerAd = await this.selectPartnerAd(context);
+    if (partnerAd) return partnerAd;
 
     // Choose network based on platform
     const platform = this.detectPlatform();

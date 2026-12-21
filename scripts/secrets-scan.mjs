@@ -112,7 +112,6 @@ function scanFile(filePath) {
           file: filePath,
           line: lineNumber,
           pattern: `Secret Pattern ${index + 1}`,
-          match: match[0].substring(0, 50) + '...',
         });
       }
     });
@@ -126,7 +125,6 @@ function scanFile(filePath) {
           file: filePath,
           line: lineNumber,
           pattern: `Dangerous Pattern ${index + 1}`,
-          match: match[0].substring(0, 50),
         });
       }
     });
@@ -191,7 +189,6 @@ if (secretsFound.length > 0) {
   secretsFound.slice(0, 20).forEach(secret => {
     console.log(`  ${secret.file}:${secret.line}`);
     console.log(`    Pattern: ${secret.pattern}`);
-    console.log(`    Match: ${secret.match}\n`);
   });
   if (secretsFound.length > 20) {
     console.log(`  ... and ${secretsFound.length - 20} more\n`);
@@ -205,7 +202,6 @@ if (dangerousPatternsFound.length > 0) {
   dangerousPatternsFound.slice(0, 10).forEach(pattern => {
     console.log(`  ${pattern.file}:${pattern.line}`);
     console.log(`    Pattern: ${pattern.pattern}`);
-    console.log(`    Match: ${pattern.match}\n`);
   });
   if (dangerousPatternsFound.length > 10) {
     console.log(`  ... and ${dangerousPatternsFound.length - 10} more\n`);

@@ -97,7 +97,7 @@ export function sanitizeEvent(event: AnalyticsEvent): AnalyticsEvent {
     
     for (const key in props) {
       if (PII_FIELDS.has(key.toLowerCase())) {
-        delete props[key];
+        Reflect.deleteProperty(props, key);
       }
     }
 

@@ -60,6 +60,6 @@ export class PostHogAdapter implements AnalyticsAdapter {
 
   getConsentState(): boolean {
     if (!this.client) return false;
-    return !this.client.has_opted_out_capturing?.() ?? true;
+    return !this.client.has_opted_out_capturing?.();
   }
 }

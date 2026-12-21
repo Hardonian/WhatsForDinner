@@ -143,10 +143,16 @@ END $$;
 -- SECTION 3: HELPER FUNCTIONS
 -- ============================================================================
 
--- Auth helper for Supabase compatibility
-CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid AS $$
-  SELECT current_setting('request.jwt.claims', true)::json->>'sub'::uuid;
-$$ LANGUAGE sql STABLE;
+-- Plain PostgreSQL bootstrap preserves the helper provided by Supabase Auth.
+DO $bootstrap$
+BEGIN
+  IF to_regprocedure('auth.uid()') IS NULL THEN
+    CREATE FUNCTION auth.uid() RETURNS uuid AS $function$
+      SELECT (nullif(current_setting('request.jwt.claims', true), '')::jsonb->>'sub')::uuid;
+    $function$ LANGUAGE sql STABLE;
+  END IF;
+END
+$bootstrap$;
 
 -- Updated_at trigger function
 CREATE OR REPLACE FUNCTION update_updated_at_column()
@@ -298,7 +304,7 @@ CREATE TABLE IF NOT EXISTS api_keys (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   partner_slug text NOT NULL,
   key_hash text NOT NULL,
-  scopes text[] NOT NULL DEFAULT '[]',
+  scopes text[] NOT NULL DEFAULT '{}',
   created_at timestamptz DEFAULT now() NOT NULL
 );
 
@@ -442,9 +448,10 @@ CREATE TABLE IF NOT EXISTS experiment_assignments (
   variant_key text NOT NULL,
   assigned_at timestamptz DEFAULT now() NOT NULL,
   sticky boolean DEFAULT true NOT NULL,
-  created_at timestamptz DEFAULT now() NOT NULL,
-  UNIQUE(experiment_id, COALESCE(user_id::text, anon_id))
+  created_at timestamptz DEFAULT now() NOT NULL
 );
+CREATE UNIQUE INDEX IF NOT EXISTS experiment_assignments_identity_idx
+  ON experiment_assignments (experiment_id, (COALESCE(user_id::text, anon_id)));
 
 -- Pricing rules table
 CREATE TABLE IF NOT EXISTS pricing_rules (

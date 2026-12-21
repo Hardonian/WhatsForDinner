@@ -17,6 +17,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@whats-for-dinner/utils": "link:../../../packages/utils",
     "zod": "^4.6.6",
     "axios": "^1.6.5",
     "react-query": "^3.39.3"

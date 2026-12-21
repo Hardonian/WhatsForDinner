@@ -134,14 +134,13 @@ export const darkTheme: ThemeTokens = {
 };
 
 const seasonalAccents: Record<
-  Season,
-  { primary: string; secondary: string } | null
+  NonNullable<Season>,
+  { primary: string; secondary: string }
 > = {
   spring: { primary: '#EC4899', secondary: '#F472B6' },
   summer: { primary: '#10B981', secondary: '#34D399' },
   fall: { primary: '#F59E0B', secondary: '#FBBF24' },
   winter: { primary: '#3B82F6', secondary: '#60A5FA' },
-  null: null,
 };
 
 export function getSeasonalTheme(
@@ -183,5 +182,5 @@ export function toRNColors(palette: ColorPalette): Record<string, string> {
 
 // Web/Tailwind format
 export function toWebColors(palette: ColorPalette): Record<string, string> {
-  return palette;
+  return { ...palette };
 }

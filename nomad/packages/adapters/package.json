@@ -17,8 +17,11 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@whats-for-dinner/utils": "link:../../../packages/utils",
     "@nomad/config": "workspace:*",
-    "@nomad/data": "workspace:*"
+    "@nomad/data": "workspace:*",
+    "posthog-js": "^1.455.4",
+    "@segment/analytics-next": "^1.81.0"
   },
   "devDependencies": {
     "@types/node": "^20.11.0",

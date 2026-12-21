@@ -545,3 +545,7 @@
     animation: pulseGlow 2.5s infinite ease-in-out;
   }
 }
+
+.app-font {
+  font-family: 'Inter Variable', sans-serif;
+}

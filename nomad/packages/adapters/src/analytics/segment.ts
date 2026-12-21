@@ -11,8 +11,7 @@ export class SegmentAdapter implements AnalyticsAdapter {
 
     // Dynamic import for Segment
     import('@segment/analytics-next').then((analytics) => {
-      analytics.load({ writeKey });
-      this.client = analytics;
+      this.client = analytics.AnalyticsBrowser.load({ writeKey });
       this.initialized = true;
     });
   }
