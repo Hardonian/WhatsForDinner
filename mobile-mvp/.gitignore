@@ -1,0 +1,9 @@
+node_modules/
+dist/
+package-lock.json
+.env
+.env.local
+.env.*.local
+android/
+ios/
+*.tsbuildinfo

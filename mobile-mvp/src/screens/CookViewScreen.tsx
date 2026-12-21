@@ -1,0 +1,447 @@
+import {
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Minus,
+  Plus,
+  ShieldAlert,
+  ShoppingBasket,
+  Sparkles,
+  Users,
+} from "lucide-react";
+import { useState } from "react";
+import type { DinnerPick, ShoppingItem } from "../contracts/types.ts";
+import { scaleMissingItems } from "../domain/recipes.ts";
+
+interface CookViewScreenProps {
+  pick: DinnerPick | null;
+  onBackToPicks: () => void;
+  onAddMissingToList: (items: ShoppingItem[]) => Promise<void>;
+  onGoToShoppingList: () => void;
+}
+
+const SERVING_PRESETS = [1, 2, 4, 6] as const;
+
+export function CookViewScreen({
+  pick,
+  onBackToPicks,
+  onAddMissingToList,
+  onGoToShoppingList,
+}: CookViewScreenProps) {
+  const [servings, setServings] = useState(2);
+  const [activeStep, setActiveStep] = useState(0);
+  const [completedSteps, setCompletedSteps] = useState<Record<number, boolean>>(
+    {},
+  );
+  const [checkedPantry, setCheckedPantry] = useState<Record<string, boolean>>(
+    {},
+  );
+  const [addedMissing, setAddedMissing] = useState(false);
+  const [addingMissing, setAddingMissing] = useState(false);
+
+  if (!pick) {
+    return (
+      <div className="animate-screen-in flex flex-col items-center justify-center rounded-3xl border border-dashed border-stone-300 bg-white p-8 text-center">
+        <Sparkles className="h-8 w-8 text-[#1B6B4A]" aria-hidden="true" />
+        <h2 className="mt-3 text-base font-bold text-[#1C1917]">
+          Pick a dinner to start cooking
+        </h2>
+        <p className="mt-1 text-xs text-[#57534E]">
+          Choose one of Tonight&apos;s 3 Picks to scale servings, send missing
+          items to your list, and follow step-by-step cook mode.
+        </p>
+        <button
+          type="button"
+          onClick={onBackToPicks}
+          className="mt-4 min-h-[46px] rounded-2xl bg-[#1B6B4A] px-5 text-sm font-semibold text-white"
+        >
+          Go to Tonight&apos;s 3 Picks
+        </button>
+      </div>
+    );
+  }
+
+  const scaledMissing = scaleMissingItems(pick.missing_items, servings, 2);
+  const totalSteps = pick.steps.length;
+  const clampedStep = Math.min(activeStep, Math.max(0, totalSteps - 1));
+  const isLastStep = clampedStep === totalSteps - 1;
+  const allStepsDone =
+    totalSteps > 0 &&
+    pick.steps.every((_, idx) => Boolean(completedSteps[idx]));
+
+  const handleAddMissing = async () => {
+    if (scaledMissing.length === 0) return;
+    setAddingMissing(true);
+    try {
+      await onAddMissingToList(scaledMissing);
+      setAddedMissing(true);
+    } finally {
+      setAddingMissing(false);
+    }
+  };
+
+  const handleNextStep = () => {
+    setCompletedSteps((prev) => ({ ...prev, [clampedStep]: true }));
+    if (!isLastStep) {
+      setActiveStep(clampedStep + 1);
+    }
+  };
+
+  return (
+    <div className="animate-screen-in space-y-4 pb-6">
+      {/* Recipe Header */}
+      <section className="rounded-3xl border border-[#EAE4DC] bg-white p-4 shadow-2xs">
+        <button
+          type="button"
+          onClick={onBackToPicks}
+          className="-ml-1.5 inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-xs font-semibold text-[#1B6B4A]"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <span>Back to Tonight&apos;s Picks</span>
+        </button>
+
+        <h2 className="mt-1 text-xl font-bold leading-snug text-[#1C1917]">
+          {pick.title}
+        </h2>
+
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2.5 py-1 text-xs font-semibold text-[#1C1917]">
+            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+            {pick.cook_time_minutes} min
+          </span>
+          {pick.dietary_flags.map((flag) => (
+            <span
+              key={flag}
+              className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold capitalize text-emerald-900 ring-1 ring-emerald-200"
+            >
+              {flag}
+            </span>
+          ))}
+          {pick.allergen_flags.map((flag) => (
+            <span
+              key={flag}
+              className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold capitalize text-amber-950 ring-1 ring-amber-300"
+            >
+              Allergen: {flag}
+            </span>
+          ))}
+        </div>
+      </section>
+
+      {/* Mandatory Allergen & Food-Safety Disclaimer */}
+      <section
+        role="note"
+        aria-label="Allergen and dietary verification disclaimer"
+        className="rounded-3xl border border-amber-300 bg-amber-50 p-3.5 text-amber-950"
+      >
+        <div className="flex items-start gap-2.5">
+          <ShieldAlert
+            className="mt-0.5 h-5 w-5 shrink-0 text-amber-800"
+            aria-hidden="true"
+          />
+          <div className="text-xs leading-relaxed">
+            <p className="font-bold text-amber-950">
+              Verify labels, allergens &amp; safe cooking
+            </p>
+            <p className="mt-0.5 text-amber-900">
+              Recipe suggestions and pantry matches are for convenience only—not
+              medical or allergy-safety guarantees. Independently check every
+              ingredient label, dietary suitability, cross-contact risk, and
+              safe internal cooking temperatures before serving.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Serving Scaler */}
+      <section
+        aria-label="Serving scaler"
+        className="rounded-3xl border border-[#EAE4DC] bg-white p-4 shadow-2xs"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-[#1B6B4A]" aria-hidden="true" />
+            <span className="text-sm font-bold text-[#1C1917]">Servings</span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              aria-label="Decrease servings"
+              onClick={() => {
+                setServings((s) => Math.max(1, s - 1));
+                setAddedMissing(false);
+              }}
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-stone-200 bg-[#FAF8F5] text-[#1C1917]"
+            >
+              <Minus className="h-4 w-4" />
+            </button>
+            <span
+              aria-live="polite"
+              className="w-10 text-center text-base font-bold text-[#1C1917]"
+            >
+              {servings}
+            </span>
+            <button
+              type="button"
+              aria-label="Increase servings"
+              onClick={() => {
+                setServings((s) => Math.min(8, s + 1));
+                setAddedMissing(false);
+              }}
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-stone-200 bg-[#FAF8F5] text-[#1C1917]"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-2.5 grid grid-cols-4 gap-1.5">
+          {SERVING_PRESETS.map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => {
+                setServings(preset);
+                setAddedMissing(false);
+              }}
+              className={`min-h-[44px] rounded-xl text-xs font-bold transition ${
+                servings === preset
+                  ? "bg-[#1C1917] text-white"
+                  : "bg-[#F3EFE9] text-[#57534E]"
+              }`}
+            >
+              {preset}x
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Ingredient Checklist (Matched vs Missing) */}
+      <section
+        aria-label="Ingredient checklist"
+        className="rounded-3xl border border-[#EAE4DC] bg-white p-4 shadow-2xs"
+      >
+        <h3 className="text-sm font-bold text-[#1C1917]">
+          Ingredients ({pick.ingredients.length})
+        </h3>
+
+        {/* Matched in Pantry */}
+        {pick.matched_ingredients.length > 0 && (
+          <div className="mt-3">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-800">
+              In Your Pantry ({pick.matched_ingredients.length})
+            </p>
+            <ul className="mt-1.5 space-y-1.5">
+              {pick.matched_ingredients.map((ing) => {
+                const checked = Boolean(checkedPantry[ing]);
+                return (
+                  <li key={ing}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCheckedPantry((prev) => ({
+                          ...prev,
+                          [ing]: !prev[ing],
+                        }))
+                      }
+                      className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-2xl bg-emerald-50/60 px-3 py-2 text-left"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <span
+                          className={`flex h-5 w-5 items-center justify-center rounded-md border ${
+                            checked
+                              ? "border-[#1B6B4A] bg-[#1B6B4A] text-white"
+                              : "border-emerald-400 bg-white"
+                          }`}
+                        >
+                          {checked && <Check className="h-3.5 w-3.5" />}
+                        </span>
+                        <span
+                          className={`text-sm font-medium capitalize ${
+                            checked
+                              ? "text-stone-500 line-through"
+                              : "text-[#1C1917]"
+                          }`}
+                        >
+                          {ing}
+                        </span>
+                      </span>
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-900">
+                        Have it
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
+        {/* Missing Items */}
+        <div className="mt-4">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-amber-800">
+            Missing ({scaledMissing.length})
+          </p>
+          {scaledMissing.length === 0 ? (
+            <p className="mt-1.5 rounded-2xl bg-emerald-50 px-3 py-2.5 text-xs font-semibold text-emerald-900">
+              You have everything needed for this recipe!
+            </p>
+          ) : (
+            <>
+              <ul className="mt-1.5 space-y-1.5">
+                {scaledMissing.map((item) => (
+                  <li
+                    key={item.title}
+                    className="flex min-h-[44px] items-center justify-between rounded-2xl border border-amber-200 bg-amber-50/50 px-3 py-2"
+                  >
+                    <span className="text-sm font-semibold capitalize text-[#1C1917]">
+                      {item.title}
+                    </span>
+                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-950">
+                      {item.qty} {item.unit}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  disabled={addingMissing}
+                  onClick={handleAddMissing}
+                  className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[#1B6B4A] px-4 text-sm font-semibold text-white shadow-xs transition active:scale-[0.98] disabled:opacity-60"
+                >
+                  <ShoppingBasket className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {addingMissing
+                      ? "Adding..."
+                      : addedMissing
+                        ? "Added to Shopping List"
+                        : `Add ${scaledMissing.length} Missing to List`}
+                  </span>
+                </button>
+                {addedMissing && (
+                  <button
+                    type="button"
+                    onClick={onGoToShoppingList}
+                    className="min-h-[48px] shrink-0 rounded-2xl border border-[#1B6B4A] bg-white px-3.5 text-xs font-bold text-[#1B6B4A]"
+                  >
+                    Open List
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+
+      {/* Step-by-Step Cook Mode */}
+      <section
+        aria-label="Step-by-step cook mode"
+        className="rounded-3xl border border-[#EAE4DC] bg-white p-4 shadow-2xs"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-[#1C1917]">Cook Mode</h3>
+          <span className="text-xs font-semibold text-[#1B6B4A]">
+            Step {clampedStep + 1} of {totalSteps}
+          </span>
+        </div>
+
+        <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-stone-100">
+          <div
+            className="h-full rounded-full bg-[#1B6B4A] transition-all duration-300"
+            style={{
+              width: `${Math.round(((clampedStep + 1) / Math.max(1, totalSteps)) * 100)}%`,
+            }}
+          />
+        </div>
+
+        {/* Active Step Spotlight */}
+        <div className="mt-3.5 rounded-2xl bg-[#1C1917] p-4 text-white">
+          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
+            Step {clampedStep + 1}
+          </p>
+          <p className="mt-1.5 text-base font-medium leading-relaxed">
+            {pick.steps[clampedStep]}
+          </p>
+        </div>
+
+        {/* Thumb-friendly Step Controls */}
+        <div className="mt-3 flex gap-2">
+          <button
+            type="button"
+            disabled={clampedStep === 0}
+            onClick={() => setActiveStep((s) => Math.max(0, s - 1))}
+            className="flex min-h-[48px] items-center justify-center gap-1 rounded-2xl border border-stone-200 bg-[#FAF8F5] px-4 text-sm font-semibold text-[#1C1917] disabled:opacity-40"
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            <span>Prev</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleNextStep}
+            className="flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[#1B6B4A] px-4 text-sm font-bold text-white shadow-xs transition active:scale-[0.98]"
+          >
+            {isLastStep ? (
+              <>
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                <span>{allStepsDone ? "Dinner Served!" : "Mark Finished"}</span>
+              </>
+            ) : (
+              <>
+                <span>Next Step</span>
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Full Step Overview */}
+        <ol className="mt-4 space-y-1.5">
+          {pick.steps.map((stepText, idx) => {
+            const done = Boolean(completedSteps[idx]);
+            const isCurrent = idx === clampedStep;
+            return (
+              <li key={idx}>
+                <button
+                  type="button"
+                  onClick={() => setActiveStep(idx)}
+                  className={`flex min-h-[44px] w-full items-start gap-2.5 rounded-2xl px-3 py-2 text-left text-xs transition ${
+                    isCurrent
+                      ? "bg-emerald-50 ring-1 ring-[#1B6B4A]"
+                      : "bg-stone-50 hover:bg-stone-100"
+                  }`}
+                >
+                  <span
+                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                      done
+                        ? "bg-[#1B6B4A] text-white"
+                        : isCurrent
+                          ? "bg-[#1C1917] text-white"
+                          : "bg-stone-200 text-[#57534E]"
+                    }`}
+                  >
+                    {done ? <Check className="h-3 w-3" /> : idx + 1}
+                  </span>
+                  <span
+                    className={`leading-relaxed ${
+                      done
+                        ? "text-stone-500 line-through"
+                        : "font-medium text-[#1C1917]"
+                    }`}
+                  >
+                    {stepText}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+    </div>
+  );
+}

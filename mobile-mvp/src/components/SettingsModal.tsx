@@ -1,0 +1,263 @@
+import {
+  AlertTriangle,
+  Camera,
+  Database,
+  ExternalLink,
+  RotateCcw,
+  ShieldCheck,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useState } from "react";
+import type { DataMode, LocalPreferenceLearning } from "../contracts/types.ts";
+
+interface SettingsModalProps {
+  open: boolean;
+  dataMode: DataMode;
+  endpointLabel: string;
+  fallbackReason?: string;
+  privacyPolicyUrl: string;
+  dataDeletionUrl: string;
+  localLearning: LocalPreferenceLearning;
+  telemetryCount: number;
+  onClose: () => void;
+  onResetLearning: () => void;
+  onDeleteAllData: () => Promise<void>;
+}
+
+export function SettingsModal({
+  open,
+  dataMode,
+  endpointLabel,
+  fallbackReason,
+  privacyPolicyUrl,
+  dataDeletionUrl,
+  localLearning,
+  telemetryCount,
+  onClose,
+  onResetLearning,
+  onDeleteAllData,
+}: SettingsModalProps) {
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  if (!open) return null;
+
+  const handleConfirmDelete = async () => {
+    setDeleting(true);
+    try {
+      await onDeleteAllData();
+      setConfirmingDelete(false);
+      onClose();
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-privacy-title"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center sm:p-4"
+    >
+      <div className="max-h-[90dvh] w-full max-w-[430px] overflow-y-auto rounded-t-3xl bg-[#FAF8F5] p-5 shadow-2xl sm:rounded-3xl">
+        <div className="flex items-center justify-between gap-2">
+          <h2
+            id="settings-privacy-title"
+            className="text-lg font-bold text-[#1C1917]"
+          >
+            Settings &amp; Privacy
+          </h2>
+          <button
+            type="button"
+            onClick={() => {
+              setConfirmingDelete(false);
+              onClose();
+            }}
+            aria-label="Close settings and privacy"
+            className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-[#1C1917] ring-1 ring-stone-200"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="mt-4 space-y-3.5">
+          {/* Data Mode Indicator */}
+          <section className="rounded-2xl border border-[#EAE4DC] bg-white p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Database
+                  className="h-4 w-4 text-[#1B6B4A]"
+                  aria-hidden="true"
+                />
+                <span className="text-sm font-bold text-[#1C1917]">
+                  Data Mode
+                </span>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-1 text-xs font-bold ${
+                  dataMode === "live"
+                    ? "bg-emerald-100 text-emerald-900"
+                    : "bg-stone-100 text-[#1C1917]"
+                }`}
+              >
+                {dataMode === "live" ? "Live Supabase" : "Offline Prototype"}
+              </span>
+            </div>
+            <p className="mt-1.5 text-xs text-[#57534E]">{endpointLabel}</p>
+            {fallbackReason && (
+              <p className="mt-1.5 rounded-xl bg-amber-50 p-2 text-[11px] font-medium text-amber-900">
+                {fallbackReason}
+              </p>
+            )}
+            <p className="mt-2 text-[11px] leading-relaxed text-[#57534E]">
+              Switch between offline mock data and live Supabase Edge Functions
+              via <code className="rounded bg-stone-100 px-1">VITE_WFD_DATA_MODE</code>.
+              Only public Supabase URL &amp; publishable keys are ever allowed in
+              client builds.
+            </p>
+          </section>
+
+          {/* Privacy Policy & Camera Explanation */}
+          <section className="rounded-2xl border border-[#EAE4DC] bg-white p-3.5 space-y-2.5">
+            <div className="flex items-center gap-2">
+              <ShieldCheck
+                className="h-4 w-4 text-[#1B6B4A]"
+                aria-hidden="true"
+              />
+              <h3 className="text-sm font-bold text-[#1C1917]">
+                Privacy &amp; Data Safety
+              </h3>
+            </div>
+            <ul className="space-y-2 text-xs leading-relaxed text-[#57534E]">
+              <li className="flex items-start gap-2">
+                <Camera
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1B6B4A]"
+                  aria-hidden="true"
+                />
+                <span>
+                  <strong className="text-[#1C1917]">Camera &amp; Photos:</strong>{" "}
+                  Requested only when you tap Snap Fridge or Scan Receipt. Used
+                  strictly to suggest pantry ingredients; raw images are never
+                  stored on device or logged.
+                </span>
+              </li>
+              <li>
+                <strong className="text-[#1C1917]">
+                  Dietary &amp; Allergen Privacy:
+                </strong>{" "}
+                Allergy flags, diets, and scan photos never enter analytics or
+                telemetry logs ({telemetryCount} anonymous local UI events stored).
+              </li>
+              <li>
+                <strong className="text-[#1C1917]">Sharing:</strong> Exporting a
+                shopping list shares plain-text grocery items only—never your
+                profile or dietary preferences.
+              </li>
+            </ul>
+
+            <div className="flex flex-wrap gap-2 pt-1">
+              <a
+                href={privacyPolicyUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 text-xs font-semibold text-[#1C1917]"
+              >
+                <span>Privacy Policy</span>
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+              <a
+                href={dataDeletionUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 text-xs font-semibold text-[#1C1917]"
+              >
+                <span>Web Deletion Request</span>
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            </div>
+          </section>
+
+          {/* Local Preference Weights */}
+          <section className="rounded-2xl border border-[#EAE4DC] bg-white p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-[#1C1917]">
+                  Local Taste Learning
+                </h3>
+                <p className="mt-0.5 text-xs text-[#57534E]">
+                  {localLearning.feedbackCount} swaps/passes stored on device
+                  only. Never overrides allergen exclusions.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={localLearning.feedbackCount === 0}
+                onClick={onResetLearning}
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 text-xs font-semibold text-[#1C1917] disabled:opacity-40"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Reset</span>
+              </button>
+            </div>
+          </section>
+
+          {/* Delete All My Data */}
+          <section className="rounded-2xl border border-red-200 bg-red-50/70 p-3.5">
+            <div className="flex items-start gap-2">
+              <AlertTriangle
+                className="mt-0.5 h-4 w-4 shrink-0 text-[#B91C1C]"
+                aria-hidden="true"
+              />
+              <div>
+                <h3 className="text-sm font-bold text-red-950">
+                  Delete All My Data
+                </h3>
+                <p className="mt-0.5 text-xs leading-relaxed text-red-900">
+                  Permanently wipes your pantry inventory, taste profile,
+                  allergens, pick feedback weights, shopping list, and local
+                  telemetry.
+                </p>
+              </div>
+            </div>
+
+            {!confirmingDelete ? (
+              <button
+                type="button"
+                onClick={() => setConfirmingDelete(true)}
+                className="mt-3 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl bg-[#B91C1C] px-4 text-sm font-semibold text-white"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                <span>Delete All My Data</span>
+              </button>
+            ) : (
+              <div className="mt-3 space-y-2 rounded-2xl bg-white p-3 ring-1 ring-red-200">
+                <p className="text-xs font-bold text-red-950">
+                  Confirm permanent wipe? This cannot be undone.
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingDelete(false)}
+                    className="min-h-[44px] flex-1 rounded-xl border border-stone-300 bg-white text-xs font-semibold text-[#1C1917]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={handleConfirmDelete}
+                    className="min-h-[44px] flex-[1.5] rounded-xl bg-[#B91C1C] px-3 text-xs font-bold text-white disabled:opacity-60"
+                  >
+                    {deleting ? "Deleting..." : "Yes, Delete Everything"}
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
