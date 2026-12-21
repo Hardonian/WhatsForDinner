@@ -1,3 +1,6 @@
+import { Fragment } from "react";
+import { Braise } from "../components/Braise";
+import { Swords, ShoppingBasket } from "lucide-react";
 import { Dish } from "../components/FoodArt";
 import { useRef } from "react";
 import {
@@ -19,6 +22,10 @@ import type {
 } from "../contracts/types.ts";
 
 interface TonightPicksScreenProps {
+  outfit: number;
+  duelReady: boolean;
+  basketReady: boolean;
+  launch: (game: "duel" | "basket") => void;
   picksResponse: GenerateDinnerPicksResponse;
   loading: boolean;
   cookTimeFilter: CookTimeFilter;
@@ -39,6 +46,10 @@ const TIME_OPTIONS: Array<{ value: CookTimeFilter; label: string }> = [
 ];
 
 export function TonightPicksScreen({
+  outfit,
+  duelReady,
+  basketReady,
+  launch,
   picksResponse,
   loading,
   cookTimeFilter,
@@ -55,19 +66,30 @@ export function TonightPicksScreen({
   const allergies = profile?.allergies ?? [];
   const diet = profile?.diet ?? "none";
 
+  const games = (
+    <div className="pair games">
+      <button onClick={() => launch("duel")} disabled={!duelReady}>
+        <Swords />
+        Dinner Duel
+        <em>{duelReady ? "2 players · 60 sec" : "Needs 5 eligible picks"}</em>
+      </button>
+      <button onClick={() => launch("basket")} disabled={!basketReady}>
+        <ShoppingBasket />
+        Mystery Basket
+        <em>
+          {basketReady ? "3 ingredients · 10 min" : "Needs 3 eligible items"}
+        </em>
+      </button>
+    </div>
+  );
   return (
     <div className="animate-screen-in space-y-4 pb-6">
       {/* Header & Cook Time Segmented Control */}
       <section className="picks-heading">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-herb">
-              3 picks for your pantry
-            </p>
-            <h2 className="mt-0.5 text-xl font-bold text-ink">
-              Tonight’s Dinner
-            </h2>
-          </div>
+        <div className="between">
+          <h2>
+            Tonight in <i>Hearthline</i>
+          </h2>
           <button
             type="button"
             onClick={onEditPantry}
@@ -106,7 +128,7 @@ export function TonightPicksScreen({
         </div>
 
         {/* Active safety & local learning summary */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+        <div className="summary flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
           <div className="flex flex-wrap items-center gap-1.5">
             {diet !== "none" && (
               <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-semibold capitalize text-emerald-900 ring-1 ring-emerald-200">
@@ -118,11 +140,7 @@ export function TonightPicksScreen({
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 Excluding: {allergies.join(", ")}
               </span>
-            ) : (
-              <span className="text-xs text-muted">
-                No allergen exclusions set
-              </span>
-            )}
+            ) : null}
           </div>
 
           {localLearning.feedbackCount > 0 && (
@@ -150,49 +168,52 @@ export function TonightPicksScreen({
         </div>
       ) : picksResponse.status === "insufficient_matches" ? (
         /* Insufficient Matches State (Fail-Closed Safety & Filter Recovery) */
-        <section
-          aria-live="polite"
-          className="rounded-3xl border border-amber-300 bg-amber-50/90 p-5 text-center"
-        >
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-200/80 text-amber-900">
-            <AlertTriangle className="h-6 w-6" aria-hidden="true" />
-          </div>
-          <h3 className="mt-3 text-base font-bold text-ink">
-            Not enough safe matches right now
-          </h3>
-          <p className="mt-1.5 text-xs leading-relaxed text-muted">
-            We need 3 eligible recipes that strictly match your cook-time limit,
-            diet, and allergen exclusions. Unrecognized custom allergen terms
-            also fail closed for safety.
-          </p>
-          <div className="mt-4 flex flex-col gap-2">
-            {cookTimeFilter !== null && (
+        <>
+          {games}
+          <section
+            aria-live="polite"
+            className="rounded-3xl border border-amber-300 bg-amber-50/90 p-5 text-center"
+          >
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-200/80 text-amber-900">
+              <AlertTriangle className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <h3 className="mt-3 text-base font-bold text-ink">
+              Not enough safe matches right now
+            </h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted">
+              We need 3 eligible recipes that strictly match your cook-time
+              limit, diet, and allergen exclusions. Unrecognized custom allergen
+              terms also fail closed for safety.
+            </p>
+            <div className="mt-4 flex flex-col gap-2">
+              {cookTimeFilter !== null && (
+                <button
+                  type="button"
+                  onClick={() => onChangeCookTime(null)}
+                  className="min-h-[46px] w-full rounded-2xl bg-primary px-4 text-sm font-semibold text-white"
+                >
+                  Show Any Cook Time
+                </button>
+              )}
+              {localLearning.feedbackCount > 0 && (
+                <button
+                  type="button"
+                  onClick={onResetFeedback}
+                  className="min-h-[46px] w-full rounded-2xl border border-stone-300 bg-surface px-4 text-sm font-semibold text-ink"
+                >
+                  Restore Swapped &amp; Dismissed Picks
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => onChangeCookTime(null)}
-                className="min-h-[46px] w-full rounded-2xl bg-primary px-4 text-sm font-semibold text-white"
-              >
-                Show Any Cook Time
-              </button>
-            )}
-            {localLearning.feedbackCount > 0 && (
-              <button
-                type="button"
-                onClick={onResetFeedback}
+                onClick={onEditPantry}
                 className="min-h-[46px] w-full rounded-2xl border border-stone-300 bg-surface px-4 text-sm font-semibold text-ink"
               >
-                Restore Swapped &amp; Dismissed Picks
+                Edit Pantry &amp; Allergens
               </button>
-            )}
-            <button
-              type="button"
-              onClick={onEditPantry}
-              className="min-h-[46px] w-full rounded-2xl border border-stone-300 bg-surface px-4 text-sm font-semibold text-ink"
-            >
-              Edit Pantry &amp; Allergens
-            </button>
-          </div>
-        </section>
+            </div>
+          </section>
+        </>
       ) : (
         /* 3 Ranked Dinner Cards */
         <div className="space-y-3.5" aria-live="polite">
@@ -206,146 +227,160 @@ export function TonightPicksScreen({
                 : 0;
 
             return (
-              <article key={pick.id} className="pick animate-screen-in">
-                <div
-                  className="plating"
-                  onPointerDown={(e) => {
-                    if (!e.isPrimary) return;
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    start.current = { x: e.clientX, y: e.clientY };
-                  }}
-                  onPointerMove={(e) => {
-                    if (!start.current || !e.isPrimary) return;
-                    const dx = e.clientX - start.current.x;
-                    e.currentTarget.style.transform = `translateX(${Math.max(-42, Math.min(42, dx * 0.35))}px)`;
-                  }}
-                  onLostPointerCapture={(e) => {
-                    if (e.isPrimary) {
-                      start.current = null;
-                      e.currentTarget.style.transform = "";
-                    }
-                  }}
-                  onPointerUp={(e) => {
-                    if (!start.current || !e.isPrimary) return;
-                    const dx = e.clientX - start.current.x;
-                    if (
-                      Math.abs(dx) > 85 &&
-                      Math.abs(e.clientY - start.current.y) < 45
-                    ) {
-                      if (dx > 0) onSwapPick(pick);
-                      else onDismissPick(pick);
-                    }
-                  }}
-                >
-                  <Dish title={pick.title} />
-                  <span className="rank">
-                    {index === 0 ? "✦ Best match" : `Pick #${index + 1}`}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 justify-between">
-                  <div>
-                    <span className="time">
-                      <Clock size={14} />
-                      {pick.cook_time_minutes} min
-                    </span>
-                    <h3>{pick.title}</h3>
-                  </div>
-                  <div className="match">
-                    <svg viewBox="0 0 64 64" aria-hidden="true">
-                      <circle cx="32" cy="32" r="29" />
-                      <circle
-                        cx="32"
-                        cy="32"
-                        r="29"
-                        pathLength="100"
-                        strokeDasharray={`${matchPercent} 100`}
+              <Fragment key={pick.id}>
+                <article className="pick animate-screen-in">
+                  <div
+                    className="plating"
+                    onPointerDown={(e) => {
+                      if (!e.isPrimary) return;
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      start.current = { x: e.clientX, y: e.clientY };
+                    }}
+                    onPointerMove={(e) => {
+                      if (!start.current || !e.isPrimary) return;
+                      const dx = e.clientX - start.current.x;
+                      e.currentTarget.style.transform = `translateX(${Math.max(-42, Math.min(42, dx * 0.35))}px)`;
+                    }}
+                    onLostPointerCapture={(e) => {
+                      if (e.isPrimary) {
+                        start.current = null;
+                        e.currentTarget.style.transform = "";
+                      }
+                    }}
+                    onPointerUp={(e) => {
+                      if (!start.current || !e.isPrimary) return;
+                      const dx = e.clientX - start.current.x;
+                      if (
+                        Math.abs(dx) > 85 &&
+                        Math.abs(e.clientY - start.current.y) < 45
+                      ) {
+                        if (dx > 0) onSwapPick(pick);
+                        else onDismissPick(pick);
+                      }
+                    }}
+                  >
+                    <Dish title={pick.title} />
+                    {!index && (
+                      <Braise
+                        outfit={outfit}
+                        mood={!missingCount ? "excited" : "calm"}
                       />
-                    </svg>
-                    <b>
-                      {matchedCount}/{totalIngredients}
-                    </b>{" "}
-                    on hand
+                    )}
+                    <span className="rank">
+                      {index === 0 ? "✦ Tonight’s pick" : `Pick #${index + 1}`}
+                    </span>
                   </div>
-                </div>
-                {/* Matched vs Missing Badges */}
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${
-                      missingCount === 0
-                        ? "bg-emerald-50 text-emerald-900 ring-emerald-200"
-                        : "bg-amber-50 text-amber-900 ring-amber-200"
-                    }`}
-                  >
-                    {missingCount === 0
-                      ? "Ready to cook!"
-                      : `+ ${missingCount} missing`}
-                  </span>
-                  {pick.dietary_flags.slice(0, 2).map((flag) => (
+                  <div className="flex items-center gap-2 justify-between">
+                    <div>
+                      <span className="time">
+                        <Clock size={14} />
+                        {pick.cook_time_minutes} min
+                      </span>
+                      <h3>{pick.title}</h3>
+                    </div>
+                    <div className="match">
+                      <svg viewBox="0 0 64 64" aria-hidden="true">
+                        <circle cx="32" cy="32" r="29" />
+                        <circle
+                          cx="32"
+                          cy="32"
+                          r="29"
+                          pathLength="100"
+                          strokeDasharray={`${matchPercent} 100`}
+                        />
+                      </svg>
+                      <b>
+                        {matchedCount}/{totalIngredients}
+                      </b>{" "}
+                      on hand
+                    </div>
+                  </div>
+                  {/* Matched vs Missing Badges */}
+                  <div className="mt-3 flex flex-wrap gap-1.5">
                     <span
-                      key={flag}
-                      className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium capitalize text-muted"
+                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${
+                        missingCount === 0
+                          ? "bg-emerald-50 text-emerald-900 ring-emerald-200"
+                          : "bg-amber-50 text-amber-900 ring-amber-200"
+                      }`}
                     >
-                      {flag}
+                      {missingCount === 0
+                        ? "Ready to cook!"
+                        : `+ ${missingCount} missing`}
                     </span>
-                  ))}
-                </div>
+                    {pick.dietary_flags.slice(0, 2).map((flag) => (
+                      <span
+                        key={flag}
+                        className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium capitalize text-muted"
+                      >
+                        {flag}
+                      </span>
+                    ))}
+                  </div>
 
-                {/* Ingredient Preview Chips */}
-                <div className="mt-2.5 flex flex-wrap gap-1">
-                  {pick.matched_ingredients.map((ing) => (
-                    <span
-                      key={`m-${ing}`}
-                      className="rounded-lg bg-emerald-50/70 px-2 py-0.5 text-xs font-medium capitalize text-emerald-900"
-                    >
-                      {ing}
-                    </span>
-                  ))}
-                  {pick.missing_items.map((item) => (
-                    <span
-                      key={`x-${item.title}`}
-                      className="rounded-lg border border-dashed border-amber-300 bg-amber-50/50 px-2 py-0.5 text-xs font-medium capitalize text-amber-900"
-                    >
-                      need {item.title}
-                    </span>
-                  ))}
-                </div>
+                  {/* Ingredient Preview Chips */}
+                  <div className="mt-2.5 flex flex-wrap gap-1">
+                    {pick.matched_ingredients.map((ing) => (
+                      <span
+                        key={`m-${ing}`}
+                        className="rounded-lg bg-emerald-50/70 px-2 py-0.5 text-xs font-medium capitalize text-emerald-900"
+                      >
+                        {ing}
+                      </span>
+                    ))}
+                    {pick.missing_items.map((item) => (
+                      <span
+                        key={`x-${item.title}`}
+                        className="rounded-lg border border-dashed border-amber-300 bg-amber-50/50 px-2 py-0.5 text-xs font-medium capitalize text-amber-900"
+                      >
+                        need {item.title}
+                      </span>
+                    ))}
+                  </div>
 
-                {pick.allergen_flags.length > 0 && (
-                  <p className="mt-2 text-xs font-medium text-muted">
-                    Contains: {pick.allergen_flags.join(", ")} (verify labels)
-                  </p>
+                  {pick.allergen_flags.length > 0 && (
+                    <p className="mt-2 text-xs font-medium text-muted">
+                      Contains: {pick.allergen_flags.join(", ")} (verify labels)
+                    </p>
+                  )}
+
+                  {/* Card Actions */}
+                  <div className="actions mt-3.5 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onSelectPick(pick)}
+                      className="flex min-h-[46px] flex-[2] items-center justify-center gap-1.5 rounded-2xl bg-primary px-3 text-sm font-semibold text-white shadow-xs transition active:scale-[0.98]"
+                    >
+                      <ChefHat className="h-4 w-4" aria-hidden="true" />
+                      <span>Cook This</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onSwapPick(pick)}
+                      aria-label={`Swap ${pick.title}`}
+                      className="flex min-h-[46px] flex-1 items-center justify-center gap-1 rounded-2xl border border-stone-200 bg-paper px-2.5 text-xs font-semibold text-ink transition hover:bg-stone-100"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Swap</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDismissPick(pick)}
+                      aria-label={`Not tonight for ${pick.title}`}
+                      className="flex min-h-[46px] min-w-[46px] items-center justify-center gap-1 rounded-2xl border border-stone-200 bg-surface px-3 text-xs font-semibold text-muted transition hover:bg-stone-100 hover:text-ink"
+                    >
+                      <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Not tonight</span>
+                    </button>
+                  </div>
+                </article>
+                {index === 0 && (
+                  <>
+                    {games}
+                    <h3 className="aisle">More from your pantry</h3>
+                  </>
                 )}
-
-                {/* Card Actions */}
-                <div className="actions mt-3.5 flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onSelectPick(pick)}
-                    className="flex min-h-[46px] flex-[2] items-center justify-center gap-1.5 rounded-2xl bg-primary px-3 text-sm font-semibold text-white shadow-xs transition active:scale-[0.98]"
-                  >
-                    <ChefHat className="h-4 w-4" aria-hidden="true" />
-                    <span>Cook This</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSwapPick(pick)}
-                    aria-label={`Swap ${pick.title}`}
-                    className="flex min-h-[46px] flex-1 items-center justify-center gap-1 rounded-2xl border border-stone-200 bg-paper px-2.5 text-xs font-semibold text-ink transition hover:bg-stone-100"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Swap</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onDismissPick(pick)}
-                    aria-label={`Not tonight for ${pick.title}`}
-                    className="flex min-h-[46px] min-w-[46px] items-center justify-center gap-1 rounded-2xl border border-stone-200 bg-surface px-3 text-xs font-semibold text-muted transition hover:bg-stone-100 hover:text-ink"
-                  >
-                    <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Not tonight</span>
-                  </button>
-                </div>
-              </article>
+              </Fragment>
             );
           })}
         </div>

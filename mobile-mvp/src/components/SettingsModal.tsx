@@ -1,3 +1,4 @@
+import type { Playbox, Update } from "../domain/hearth";
 import {
   AlertTriangle,
   Camera,
@@ -12,6 +13,8 @@ import { useState } from "react";
 import type { DataMode, LocalPreferenceLearning } from "../contracts/types.ts";
 
 interface SettingsModalProps {
+  box: Playbox;
+  update: Update;
   open: boolean;
   dataMode: DataMode;
   endpointLabel: string;
@@ -27,6 +30,8 @@ interface SettingsModalProps {
 
 export function SettingsModal({
   open,
+  box,
+  update,
   dataMode,
   endpointLabel,
   fallbackReason,
@@ -83,7 +88,27 @@ export function SettingsModal({
         </div>
 
         <div className="mt-4 space-y-3.5">
-          {/* Data Mode Indicator */}
+          <section className="panel">
+            <strong>Appearance</strong>
+            <div className="choices">
+              {(["light", "dark", "system"] as const).map((theme) => (
+                <button
+                  key={theme}
+                  aria-pressed={theme === box.theme}
+                  onClick={() => update({ theme })}
+                >
+                  {theme}
+                </button>
+              ))}
+            </div>
+            <button
+              className="line"
+              aria-pressed={box.reduced}
+              onClick={() => update({ reduced: !box.reduced })}
+            >
+              Reduce motion · {box.reduced ? "On" : "Follow device"}
+            </button>
+          </section>
           <section className="rounded-2xl border border-line bg-surface p-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -212,8 +237,8 @@ export function SettingsModal({
                 </h3>
                 <p className="mt-0.5 text-xs leading-relaxed text-red-900">
                   Permanently wipes your pantry inventory, taste profile,
-                  allergens, pick feedback weights, shopping list, and local
-                  telemetry.
+                  allergens, pick feedback weights, shopping list, Passport,
+                  cosmetics, settings and local telemetry.
                 </p>
               </div>
             </div>

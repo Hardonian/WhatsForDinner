@@ -1,3 +1,5 @@
+import { Braise, Produce } from "../components/Braise";
+import { rescue, daysTo, type Playbox, type Update } from "../domain/hearth";
 import { MarketBag } from "../components/FoodArt";
 import {
   Camera,
@@ -31,6 +33,8 @@ import {
 } from "../domain/recipes.ts";
 
 interface PantryScreenProps {
+  box: Playbox;
+  update: Update;
   pantry: Ingredient[];
   pantryCategories: Record<number, PantryCategory>;
   profile: TasteProfile | null;
@@ -85,6 +89,8 @@ function readFileAsBase64(file: File): Promise<string> {
 }
 
 export function PantryScreen({
+  box,
+  update,
   pantry,
   pantryCategories,
   profile,
@@ -125,6 +131,9 @@ export function PantryScreen({
   const currentAllergies = profile?.allergies ?? [];
   const currentCookTime = profile?.cook_time_minutes ?? 30;
 
+  const [shelf, toggle] = useState(true);
+  const [selected, inspect] = useState<number>();
+  const urgent = pantry.filter((p) => rescue(box.expiry[p.id])).length;
   const getItemCategory = (item: Ingredient): PantryCategory =>
     pantryCategories[item.id] ?? inferPantryCategory(item.ingredient);
 
@@ -210,6 +219,8 @@ export function PantryScreen({
     try {
       await onConfirmScan(valid);
       setReviewItems(null);
+      toggle(true);
+      setSelectedCategory("all");
       setScanError(null);
     } catch {
       setScanError("Unable to save scanned items. Check names and quantities.");
@@ -791,7 +802,33 @@ export function PantryScreen({
         </form>
       </section>
 
-      {/* Category Filter Chips */}
+      <div className="between counter-title">
+        <Braise
+          outfit={box.outfit}
+          mood={!pantry.length ? "sleepy" : urgent ? "excited" : "calm"}
+        />
+        <div>
+          <h3 className="aisle">My counter</h3>
+          <p>
+            {urgent
+              ? urgent + " to rescue"
+              : pantry.length
+                ? pantry.length + " on the shelf"
+                : "Room to grow"}
+          </p>
+        </div>
+        <div className="choices">
+          {["Shelf", "List"].map((v, i) => (
+            <button
+              key={v}
+              aria-pressed={shelf === !i}
+              onClick={() => toggle(!i)}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+      </div>
       <div
         role="group"
         aria-label="Filter pantry by category"
@@ -823,7 +860,11 @@ export function PantryScreen({
       </div>
 
       {/* Pantry Items List */}
-      <section aria-label="Your pantry items" className="space-y-2">
+      <section
+        aria-label="Your pantry items"
+        data-counter={box.counter}
+        className={shelf && filteredPantry.length ? "shelf" : "space-y-2"}
+      >
         {filteredPantry.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-stone-300 bg-surface/80 p-6 text-center">
             <p className="text-sm font-semibold text-ink">
@@ -848,101 +889,148 @@ export function PantryScreen({
             )}
           </div>
         ) : (
-          filteredPantry.map((item) => {
+          filteredPantry.map((item, index) => {
+            const date = box.expiry[item.id];
+            if (shelf && selected !== item.id)
+              return (
+                <button
+                  key={item.id}
+                  className={rescue(date) ? "tile rescue" : "tile"}
+                  style={{ animationDelay: (index % 6) * 55 + "ms" }}
+                  onClick={() => inspect(item.id)}
+                >
+                  <Produce name={item.ingredient} />
+                  {item.ingredient} × {item.quantity ?? 1}
+                  {rescue(date) && <b>Rescue me!</b>}
+                  {daysTo(date) < 0 && <b>Check date</b>}
+                </button>
+              );
             const cat = getItemCategory(item);
             const isEditing = editingId === item.id;
             const qty = item.quantity ?? 1;
 
             return (
-              <div
-                key={item.id}
-                className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-2 py-2 shadow-2xs"
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                  <span
-                    className={`h-2.5 w-2.5 shrink-0 rounded-full ${CATEGORY_DOT[cat]}`}
-                    aria-hidden="true"
-                  />
-                  {isEditing ? (
-                    <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                      <input
-                        type="text"
-                        value={editingName}
-                        onChange={(e) => setEditingName(e.target.value)}
-                        aria-label="Edit ingredient name"
-                        className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-herb px-2.5 text-sm font-medium text-ink focus:outline-none"
-                      />
+              <div key={item.id} className="stock">
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-2 py-2 shadow-2xs">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <span
+                      className={`h-2.5 w-2.5 shrink-0 rounded-full ${CATEGORY_DOT[cat]}`}
+                      aria-hidden="true"
+                    />
+                    {isEditing ? (
+                      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={editingName}
+                          onChange={(e) => setEditingName(e.target.value)}
+                          aria-label="Edit ingredient name"
+                          className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-herb px-2.5 text-sm font-medium text-ink focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          aria-label="Save edited name"
+                          onClick={async () => {
+                            if (editingName.trim()) {
+                              await onEditItem(
+                                item.id,
+                                editingName.trim(),
+                                qty,
+                              );
+                            }
+                            setEditingId(null);
+                          }}
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sage text-white"
+                        >
+                          <Check className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ) : (
                       <button
                         type="button"
-                        aria-label="Save edited name"
-                        onClick={async () => {
-                          if (editingName.trim()) {
-                            await onEditItem(item.id, editingName.trim(), qty);
-                          }
-                          setEditingId(null);
+                        onClick={() => {
+                          setEditingId(item.id);
+                          setEditingName(item.ingredient);
                         }}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sage text-white"
+                        className="group flex min-h-[44px] min-w-0 flex-1 items-center gap-1.5 text-left"
                       >
-                        <Check className="h-4 w-4" />
+                        <span className="text-sm font-semibold capitalize text-ink">
+                          {item.ingredient}
+                        </span>
+                        <Edit3
+                          className="h-3.5 w-3.5 shrink-0 text-stone-400 opacity-60 group-hover:opacity-100"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    )}
+                  </div>
+
+                  {!isEditing && (
+                    <div className="flex shrink-0 items-center gap-1">
+                      <div className="flex items-center rounded-xl border border-stone-200 bg-paper">
+                        <button
+                          type="button"
+                          aria-label={`Decrease ${item.ingredient} quantity`}
+                          onClick={() =>
+                            qty <= 1
+                              ? onRemoveItem(item.id)
+                              : onEditItem(item.id, item.ingredient, qty - 1)
+                          }
+                          className="flex h-11 w-11 items-center justify-center text-ink"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="w-6 text-center text-sm font-bold text-ink">
+                          {qty}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Increase ${item.ingredient} quantity`}
+                          onClick={() =>
+                            onEditItem(item.id, item.ingredient, qty + 1)
+                          }
+                          className="flex h-11 w-11 items-center justify-center text-ink"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${item.ingredient}`}
+                        onClick={() => onRemoveItem(item.id)}
+                        className="flex h-11 w-11 items-center justify-center rounded-xl text-stone-400 transition hover:bg-red-50 hover:text-red-700"
+                      >
+                        <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingId(item.id);
-                        setEditingName(item.ingredient);
-                      }}
-                      className="group flex min-h-[44px] min-w-0 flex-1 items-center gap-1.5 text-left"
-                    >
-                      <span className="text-sm font-semibold capitalize text-ink">
-                        {item.ingredient}
-                      </span>
-                      <Edit3
-                        className="h-3.5 w-3.5 shrink-0 text-stone-400 opacity-60 group-hover:opacity-100"
-                        aria-hidden="true"
-                      />
-                    </button>
                   )}
                 </div>
-
-                {!isEditing && (
-                  <div className="flex shrink-0 items-center gap-1">
-                    <div className="flex items-center rounded-xl border border-stone-200 bg-paper">
-                      <button
-                        type="button"
-                        aria-label={`Decrease ${item.ingredient} quantity`}
-                        onClick={() =>
-                          qty <= 1
-                            ? onRemoveItem(item.id)
-                            : onEditItem(item.id, item.ingredient, qty - 1)
+                {(shelf || isEditing) && (
+                  <div className="between">
+                    <label>
+                      Use by{" "}
+                      <input
+                        type="date"
+                        value={date ?? ""}
+                        onChange={(e) =>
+                          update({
+                            expiry: {
+                              ...box.expiry,
+                              [item.id]: e.target.value,
+                            },
+                          })
                         }
-                        className="flex h-11 w-11 items-center justify-center text-ink"
-                      >
-                        <Minus className="h-3.5 w-3.5" />
-                      </button>
-                      <span className="w-6 text-center text-sm font-bold text-ink">
-                        {qty}
-                      </span>
+                      />
+                    </label>
+                    {shelf && (
                       <button
-                        type="button"
-                        aria-label={`Increase ${item.ingredient} quantity`}
-                        onClick={() =>
-                          onEditItem(item.id, item.ingredient, qty + 1)
-                        }
-                        className="flex h-11 w-11 items-center justify-center text-ink"
+                        onClick={() => {
+                          inspect(undefined);
+                          setEditingId(null);
+                        }}
                       >
-                        <Plus className="h-3.5 w-3.5" />
+                        Done
                       </button>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label={`Delete ${item.ingredient}`}
-                      onClick={() => onRemoveItem(item.id)}
-                      className="flex h-11 w-11 items-center justify-center rounded-xl text-stone-400 transition hover:bg-red-50 hover:text-red-700"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    )}
                   </div>
                 )}
               </div>

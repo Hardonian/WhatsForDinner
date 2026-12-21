@@ -125,7 +125,7 @@ export function Dish({ title }: { title: string }) {
   const id = useId();
   const soup = /soup|curry/i.test(title);
   const noodles = /pasta|noodle|slaw/i.test(title);
-  const beans = /black bean|taco/i.test(title);
+  const beans = /black bean/i.test(title);
   const citrus = /lime|lemon|rice bowl/i.test(title);
   const cubes = /potato|tofu|chicken/i.test(title);
   const base = soup

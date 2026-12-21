@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "What's For Dinner",
-  "short_name": "Dinner",
+  "name": "What's For Dinner · Hearthline",
+  "short_name": "Hearthline",
   "description": "Pantry-first dinner picker with optional fridge/receipt scan, 3 tonight picks, step-by-step cook mode, and a shareable shopping list.",
   "scope": "/",
   "start_url": "/",

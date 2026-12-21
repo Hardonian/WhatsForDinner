@@ -1,3 +1,15 @@
+import {
+  award,
+  initial,
+  kitchen,
+  permits,
+  readPlaybox,
+  rescue,
+  savePlaybox,
+  usedRows,
+  type Update,
+} from "./domain/hearth";
+import { Duel, Basket, Passport, Postcard, Reveal } from "./screens/Play";
 import { Settings } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -65,7 +77,39 @@ export function App() {
   const [adapter, setAdapter] = useState<MobileDataAdapter>(
     () => envResolution.adapter,
   );
-  const [activeTab, setActiveTab] = useState<AppTab>("pantry");
+  const [activeTab, setActiveTab] = useState<AppTab>("picks");
+  const [session, resetSession] = useState(0);
+  const [sheet, open] = useState<
+    "duel" | "basket" | "recipe" | "reward" | null
+  >(null);
+  const [box, setBox] = useState(() => readPlaybox());
+  const [won, setWon] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [reward, setReward] = useState({
+    title: "",
+    detail: "",
+    swept: [] as string[],
+    names: [] as string[],
+  });
+  const update: Update = (change) => {
+    const next = { ...box, ...change };
+    savePlaybox(next);
+    setBox(next);
+  };
+  useEffect(() => {
+    const scheme = matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      document.documentElement.dataset.system = scheme.matches
+        ? "dark"
+        : "light";
+    };
+    apply();
+    scheme.addEventListener("change", apply);
+    document.documentElement.dataset.theme = box.theme;
+    document.documentElement.dataset.motion = box.reduced ? "reduce" : "auto";
+    return () => scheme.removeEventListener("change", apply);
+  }, [box.theme, box.reduced]);
+  const generation = useRef(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const [pantry, setPantry] = useState<Ingredient[]>([]);
@@ -118,6 +162,7 @@ export function App() {
       timeFilter: CookTimeFilter,
       learning: LocalPreferenceLearning,
     ) => {
+      const request = ++generation.current;
       setPicksLoading(true);
       try {
         const excludeIds = Array.from(
@@ -130,9 +175,9 @@ export function App() {
           },
           learning,
         );
-        setPicksResponse(res);
+        if (request === generation.current) setPicksResponse(res);
       } finally {
-        setPicksLoading(false);
+        if (request === generation.current) setPicksLoading(false);
       }
     },
     [],
@@ -174,7 +219,7 @@ export function App() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [activeTab]);
+  }, [activeTab, sheet]);
 
   // --- Screen 1: Pantry & Tastes ---
 
@@ -217,6 +262,9 @@ export function App() {
 
   const handleRemovePantryItem = async (id: number) => {
     await adapter.remove(id);
+    const expiry = { ...box.expiry };
+    delete expiry[id];
+    update({ expiry });
     const nextCats = { ...pantryCategories };
     delete nextCats[id];
     setPantryCategories(nextCats);
@@ -236,6 +284,12 @@ export function App() {
 
   const handleConfirmScan = async (items: DetectedIngredient[]) => {
     const saved = await adapter.confirmScan(items);
+    const expiry = { ...box.expiry };
+    saved.forEach((row, i) => {
+      if (items[i]?.estimatedExpiryDate)
+        expiry[row.id] = items[i].estimatedExpiryDate;
+    });
+    update({ expiry });
     const nextCats = { ...pantryCategories };
     saved.forEach((row, idx) => {
       const source = items[idx];
@@ -254,6 +308,7 @@ export function App() {
   };
 
   const handleSaveTaste = async (input: TasteProfileInput) => {
+    setProfile(null);
     const saved = await adapter.saveTaste(input);
     setProfile(saved[0] ?? null);
     await refreshPicks(adapter, cookTimeFilter, localLearning);
@@ -261,10 +316,18 @@ export function App() {
 
   const handleSeedSamplePantry = async () => {
     wipeAllLocalData();
+    update({ expiry: {} });
     const freshSeeded = createMockAdapter({
       seedDemoData: true,
       persist: true,
     });
+    if (profile)
+      await freshSeeded.saveTaste({
+        diet: profile.diet,
+        cuisines: profile.cuisines,
+        allergies: profile.allergies,
+        cook_time_minutes: profile.cook_time_minutes,
+      });
     const freshLearning = createEmptyPreferenceLearning();
     setLocalLearning(freshLearning);
     setPantryCategories({});
@@ -281,9 +344,11 @@ export function App() {
   };
 
   const handleSelectPick = (pick: DinnerPick) => {
+    setToast(null);
     setSelectedPick(pick);
     trackEvent("cook_started");
-    setActiveTab("cook");
+    setWon(sheet === "duel");
+    open("recipe");
   };
 
   const handlePickFeedback = async (
@@ -437,6 +502,14 @@ export function App() {
     await adapter.deleteAccount();
     wipeAllLocalData();
 
+    generation.current++;
+    resetSession((n) => n + 1);
+    setBox(initial);
+    open(null);
+    setWon(false);
+    setReward({ title: "", detail: "", swept: [], names: [] });
+    setCookTimeFilter(30);
+    setConflictNotice(null);
     const cleanLearning = createEmptyPreferenceLearning();
     setPantry([]);
     setPantryCategories({});
@@ -463,6 +536,66 @@ export function App() {
     });
   };
 
+  const { deck, gallery, basket } = useMemo(
+    () => kitchen(pantry, profile, localLearning, cookTimeFilter, box.expiry),
+    [pantry, profile, localLearning, cookTimeFilter, box.expiry],
+  );
+  const safePicks: GenerateDinnerPicksResponse = picksResponse.picks.every(
+    (p) => permits(p, profile),
+  )
+    ? picksResponse
+    : { status: "insufficient_matches", picks: [] };
+  const finish = async (pick: DinnerPick | null) => {
+    if (busy || (pick ? !permits(pick, profile) : basket.length !== 3)) return;
+    setBusy(true);
+    const rows = pick
+      ? usedRows(pantry, pick.matched_ingredients, box.expiry)
+      : basket;
+    const expiry = { ...box.expiry },
+      cats = { ...pantryCategories };
+    try {
+      for (const row of rows) {
+        const qty = row.quantity ?? 0;
+        if (qty > 1)
+          await adapter.edit(row.id, {
+            ingredient: row.ingredient,
+            quantity: qty - 1,
+          });
+        else {
+          await adapter.remove(row.id);
+          delete expiry[row.id];
+          delete cats[row.id];
+        }
+      }
+      const next = award(
+        box,
+        pick,
+        rows.some((r) => rescue(box.expiry[r.id])),
+        !!pick && won,
+      );
+      const stamps = next.stamps.filter((s) => !box.stamps.includes(s));
+      update({ ...next, expiry });
+      setPantryCategories(cats);
+      savePantryCategories(cats);
+      setReward({
+        title: pick ? "Dinner served!" : "Basket cleared!",
+        detail: stamps.length
+          ? "Stamped · " + stamps.join(" · ")
+          : "A little kitchen magic",
+        swept: pick ? rows.map((r) => r.ingredient) : [],
+        names: pick ? [] : rows.map((r) => r.ingredient),
+      });
+      open("reward");
+    } catch {
+      open(null);
+      showToast({ message: "Some items may have changed. Check your pantry." });
+    } finally {
+      setBusy(false);
+    }
+    setPantry(await adapter.pantry());
+    await refreshPicks(adapter, cookTimeFilter, localLearning);
+  };
+  const back = () => open(null);
   const remainingListCount = (shoppingList?.items ?? []).filter(
     (i) => !i.checked,
   ).length;
@@ -470,38 +603,45 @@ export function App() {
   return (
     <div className="shell">
       <div className="phone">
-        <header className="safe-top sticky top-0 z-30 flex items-center justify-between px-5 pb-3">
-          <div className="flex items-center gap-2.5">
-            <img src="/icon.svg" width="40" height="40" alt="" />
-            <div>
-              <h1>What's For Dinner</h1>
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    adapter.mode === "live" ? "bg-emerald-600" : "bg-amber-600"
-                  }`}
-                />
-                {adapter.mode === "live"
-                  ? "Live Supabase"
-                  : "Offline prototype"}
-              </span>
+        {!sheet && (
+          <header className="safe-top sticky top-0 z-30 flex items-center justify-between px-5 pb-3">
+            <div className="flex items-center gap-2.5">
+              <img src="/icon.svg" width="40" height="40" alt="" />
+              <div>
+                <h1>Hearthline</h1>
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      adapter.mode === "live"
+                        ? "bg-emerald-600"
+                        : "bg-amber-600"
+                    }`}
+                  />
+                  {adapter.mode === "live"
+                    ? "Live Supabase"
+                    : "Offline prototype"}
+                </span>
+              </div>
             </div>
-          </div>
 
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            aria-label="Open settings and privacy"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-line bg-surface text-ink shadow-2xs transition hover:bg-stone-50"
-          >
-            <Settings className="h-5 w-5" aria-hidden="true" />
-          </button>
-        </header>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Open settings and privacy"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-line bg-surface text-ink shadow-2xs transition hover:bg-stone-50"
+            >
+              <Settings className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </header>
+        )}
 
         {/* Active Screen Content */}
         <main className="flex-1 px-4 pt-3">
-          {activeTab === "pantry" && (
+          {!sheet && activeTab === "pantry" && (
             <PantryScreen
+              key={session}
+              box={box}
+              update={update}
               pantry={pantry}
               pantryCategories={pantryCategories}
               profile={profile}
@@ -517,9 +657,16 @@ export function App() {
             />
           )}
 
-          {activeTab === "picks" && (
+          {!sheet && activeTab === "picks" && (
             <TonightPicksScreen
-              picksResponse={picksResponse}
+              picksResponse={safePicks}
+              outfit={box.outfit}
+              duelReady={deck.length === 5}
+              basketReady={basket.length === 3}
+              launch={(game) => {
+                setToast(null);
+                open(game);
+              }}
               loading={picksLoading}
               cookTimeFilter={cookTimeFilter}
               profile={profile}
@@ -535,28 +682,83 @@ export function App() {
             />
           )}
 
-          {activeTab === "cook" && (
-            <CookViewScreen
-              key={
-                (
-                  selectedPick ??
-                  (picksResponse.status === "ok"
-                    ? picksResponse.picks[0]
-                    : null)
-                )?.id ?? "no-pick"
-              }
-              pick={
-                selectedPick ??
-                (picksResponse.status === "ok" ? picksResponse.picks[0] : null)
-              }
-              onBackToPicks={() => setActiveTab("picks")}
-              onAddMissingToList={handleAddMissingToList}
-              onGoToShoppingList={() => setActiveTab("list")}
+          {!sheet && activeTab === "passport" && (
+            <Passport
+              box={box}
+              update={update}
+              gallery={gallery}
+              select={handleSelectPick}
             />
           )}
-
-          {activeTab === "list" && (
+          {sheet && (
+            <fieldset disabled={busy} className="sheet">
+              {sheet === "duel" && (
+                <Duel
+                  deck={deck}
+                  back={back}
+                  select={handleSelectPick}
+                  outfit={box.outfit}
+                />
+              )}
+              {sheet === "basket" && (
+                <Basket
+                  items={basket}
+                  back={back}
+                  outfit={box.outfit}
+                  finish={() => finish(null)}
+                />
+              )}
+              {sheet === "recipe" && selectedPick && (
+                <CookViewScreen
+                  pick={selectedPick}
+                  finish={() => finish(selectedPick)}
+                  onBackToPicks={back}
+                  onAddMissingToList={handleAddMissingToList}
+                  onGoToShoppingList={() => {
+                    back();
+                    setActiveTab("list");
+                  }}
+                />
+              )}
+              {sheet === "reward" && (
+                <Reveal
+                  title={reward.title}
+                  detail={reward.detail}
+                  outfit={box.outfit}
+                >
+                  {reward.swept.length > 0 && (
+                    <div className="sweep">
+                      {reward.swept.map((n) => (
+                        <span key={n}>{n} −1</span>
+                      ))}
+                    </div>
+                  )}
+                  {reward.names.length > 0 && <Postcard names={reward.names} />}
+                  <button
+                    className="secondary"
+                    onClick={() => {
+                      back();
+                      setActiveTab("passport");
+                    }}
+                  >
+                    View Passport
+                  </button>
+                  <button
+                    className="secondary"
+                    onClick={() => {
+                      back();
+                      setActiveTab("picks");
+                    }}
+                  >
+                    Back to Tonight
+                  </button>
+                </Reveal>
+              )}
+            </fieldset>
+          )}
+          {!sheet && activeTab === "list" && (
             <ShoppingListScreen
+              outfit={box.outfit}
               list={shoppingList}
               conflictNotice={conflictNotice}
               onToggleItem={handleToggleShoppingItem}
@@ -595,16 +797,19 @@ export function App() {
         )}
 
         {/* Sticky Bottom Navigation */}
-        <BottomNav
-          activeTab={activeTab}
-          pantryCount={pantry.length}
-          remainingListCount={remainingListCount}
-          hasActiveRecipe={selectedPick !== null}
-          onSelectTab={setActiveTab}
-        />
+        {!sheet && (
+          <BottomNav
+            activeTab={activeTab}
+            pantryCount={pantry.length}
+            remainingListCount={remainingListCount}
+            onSelectTab={setActiveTab}
+          />
+        )}
 
         {/* Settings / Privacy Modal */}
         <SettingsModal
+          box={box}
+          update={update}
           open={settingsOpen}
           dataMode={adapter.mode}
           endpointLabel={adapter.endpointLabel}

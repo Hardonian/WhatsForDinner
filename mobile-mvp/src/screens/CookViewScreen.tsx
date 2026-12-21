@@ -18,6 +18,7 @@ import type { DinnerPick, ShoppingItem } from "../contracts/types.ts";
 import { scaleMissingItems } from "../domain/recipes.ts";
 
 interface CookViewScreenProps {
+  finish: () => void;
   pick: DinnerPick | null;
   onBackToPicks: () => void;
   onAddMissingToList: (items: ShoppingItem[]) => Promise<void>;
@@ -76,11 +77,13 @@ function KitchenTimer() {
   );
 }
 export function CookViewScreen({
+  finish,
   pick,
   onBackToPicks,
   onAddMissingToList,
   onGoToShoppingList,
 }: CookViewScreenProps) {
+  const [rain, setRain] = useState(false);
   const focus = useRef<HTMLDialogElement>(null);
   const [servings, setServings] = useState(2);
   const [activeStep, setActiveStep] = useState(0);
@@ -119,9 +122,6 @@ export function CookViewScreen({
   const totalSteps = pick.steps.length;
   const clampedStep = Math.min(activeStep, Math.max(0, totalSteps - 1));
   const isLastStep = clampedStep === totalSteps - 1;
-  const allStepsDone =
-    totalSteps > 0 &&
-    pick.steps.every((_, idx) => Boolean(completedSteps[idx]));
 
   const handleAddMissing = async () => {
     if (scaledMissing.length === 0) return;
@@ -138,6 +138,9 @@ export function CookViewScreen({
     setCompletedSteps((prev) => ({ ...prev, [clampedStep]: true }));
     if (!isLastStep) {
       setActiveStep(clampedStep + 1);
+    } else {
+      focus.current?.close();
+      finish();
     }
   };
 
@@ -152,7 +155,7 @@ export function CookViewScreen({
           className="-ml-1.5 inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-xs font-semibold text-herb"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          <span>Tonight’s picks</span>
+          <span>Back</span>
         </button>
 
         <h2 className="mt-1 text-xl font-bold leading-snug text-ink">
@@ -199,10 +202,8 @@ export function CookViewScreen({
               Verify labels, allergens &amp; safe cooking
             </p>
             <p className="mt-0.5 text-amber-900">
-              Recipe suggestions and pantry matches are for convenience only—not
-              medical or allergy-safety guarantees. Independently check every
-              ingredient label, dietary suitability, cross-contact risk, and
-              safe internal cooking temperatures before serving.
+              Suggestions can miss allergens. Check every label, dietary needs,
+              cross-contact and safe cooking temperatures.
             </p>
           </div>
         </div>
@@ -216,7 +217,11 @@ export function CookViewScreen({
           Start Focus Cook Mode <ChevronRight size={17} />
         </button>
       )}
-      <dialog ref={focus} className="focus-cook" aria-label="Focus Cook Mode">
+      <dialog
+        ref={focus}
+        className={rain ? "focus-cook rain" : "focus-cook"}
+        aria-label="Focus Cook Mode"
+      >
         <div className="flex items-center justify-between gap-2">
           <strong>{pick.title}</strong>
           <button
@@ -228,7 +233,7 @@ export function CookViewScreen({
         </div>
         <div className="my-5 rounded-2xl bg-amber-50 p-4 text-sm text-amber-950">
           <ShieldAlert className="inline" size={18} />{" "}
-          <b>Verify labels and allergens</b>
+          <b>Verify labels, diet and allergens</b>
           {pick.allergen_flags.length > 0 && (
             <p>Contains {pick.allergen_flags.join(", ")}</p>
           )}
@@ -243,6 +248,18 @@ export function CookViewScreen({
           </p>
         </div>
         <KitchenTimer />
+        <button
+          className="line"
+          aria-pressed={rain}
+          onClick={() => setRain(!rain)}
+        >
+          Visual mood · {rain ? "Warm Rain" : "Quiet"}
+        </button>
+        {isLastStep && (
+          <p className="text-xs">
+            Uses one pantry unit per matched ingredient.
+          </p>
+        )}
         <div className="flex gap-2 mt-6">
           <button
             className="secondary px-5"
@@ -255,10 +272,9 @@ export function CookViewScreen({
             className="cta flex-1"
             onClick={() => {
               handleNextStep();
-              if (isLastStep) focus.current?.close();
             }}
           >
-            {isLastStep ? "Finish" : "Next step"} <ChevronRight />
+            {isLastStep ? "Mark Cooked!" : "Next step"} <ChevronRight />
           </button>
         </div>
       </dialog>
@@ -417,7 +433,7 @@ export function CookViewScreen({
               <div className="mt-3 flex gap-2">
                 <button
                   type="button"
-                  disabled={addingMissing}
+                  disabled={addingMissing || addedMissing}
                   onClick={handleAddMissing}
                   className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-2xl bg-primary px-4 text-sm font-semibold text-white shadow-xs transition active:scale-[0.98] disabled:opacity-60"
                 >
@@ -481,7 +497,11 @@ export function CookViewScreen({
           </p>
         </div>
 
-        {/* Thumb-friendly Step Controls */}
+        {isLastStep && (
+          <p className="text-xs mt-3">
+            Uses one pantry unit per matched ingredient.
+          </p>
+        )}
         <div className="mt-3 flex gap-2">
           <button
             type="button"
@@ -500,7 +520,7 @@ export function CookViewScreen({
             {isLastStep ? (
               <>
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                <span>{allStepsDone ? "Dinner Served!" : "Mark Finished"}</span>
+                <span>Mark Cooked!</span>
               </>
             ) : (
               <>

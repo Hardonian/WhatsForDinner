@@ -1,12 +1,16 @@
-import { ChefHat, Refrigerator, ShoppingBasket, Sparkles } from "lucide-react";
+import {
+  BookHeart,
+  Refrigerator,
+  ShoppingBasket,
+  Sparkles,
+} from "lucide-react";
 
-export type AppTab = "pantry" | "picks" | "cook" | "list";
+export type AppTab = "pantry" | "picks" | "passport" | "list";
 
 interface BottomNavProps {
   activeTab: AppTab;
   pantryCount: number;
   remainingListCount: number;
-  hasActiveRecipe: boolean;
   onSelectTab: (tab: AppTab) => void;
 }
 
@@ -14,14 +18,13 @@ export function BottomNav({
   activeTab,
   pantryCount,
   remainingListCount,
-  hasActiveRecipe,
   onSelectTab,
 }: BottomNavProps) {
   const items: Array<{
     id: AppTab;
     label: string;
     icon: typeof Refrigerator;
-    badge?: number | "dot";
+    badge?: number;
   }> = [
     {
       id: "pantry",
@@ -35,17 +38,12 @@ export function BottomNav({
       icon: Sparkles,
     },
     {
-      id: "cook",
-      label: "Cook",
-      icon: ChefHat,
-      badge: hasActiveRecipe ? "dot" : undefined,
-    },
-    {
       id: "list",
-      label: "List",
+      label: "Shop",
       icon: ShoppingBasket,
       badge: remainingListCount > 0 ? remainingListCount : undefined,
     },
+    { id: "passport", label: "Passport", icon: BookHeart },
   ];
 
   return (
@@ -62,6 +60,7 @@ export function BottomNav({
           return (
             <button
               key={id}
+              aria-label={label}
               type="button"
               onClick={() => onSelectTab(id)}
               aria-current={active ? "page" : undefined}
@@ -73,9 +72,7 @@ export function BottomNav({
             >
               <span className="relative">
                 <Icon className="h-5 w-5" aria-hidden="true" />
-                {badge === "dot" ? (
-                  <span className="absolute -right-1.5 -top-0.5 h-2 w-2 rounded-full bg-[#C2410C]" />
-                ) : typeof badge === "number" ? (
+                {typeof badge === "number" ? (
                   <span
                     className={`absolute -right-3 -top-1.5 min-w-[18px] rounded-full px-1 text-center text-[10px] font-bold leading-4 ${
                       active ? "bg-sage text-white" : "bg-stone-200 text-ink"

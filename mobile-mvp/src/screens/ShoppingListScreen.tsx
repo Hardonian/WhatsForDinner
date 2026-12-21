@@ -1,4 +1,4 @@
-import { MarketBag } from "../components/FoodArt";
+import { Braise } from "../components/Braise";
 import {
   AlertCircle,
   Check,
@@ -14,6 +14,7 @@ import type { ShoppingItem, ShoppingList } from "../contracts/types.ts";
 import { groupShoppingItemsByAisle } from "../domain/recipes.ts";
 
 interface ShoppingListScreenProps {
+  outfit: number;
   list: ShoppingList | null;
   conflictNotice: string | null;
   onToggleItem: (index: number) => Promise<void>;
@@ -37,6 +38,7 @@ const COMMON_UNITS = [
 ] as const;
 
 export function ShoppingListScreen({
+  outfit,
   list,
   conflictNotice,
   onToggleItem,
@@ -261,11 +263,16 @@ export function ShoppingListScreen({
         </form>
       </section>
 
-      {/* Auto-Grouped Items */}
+      {checkedCount > 0 && !remainingCount && (
+        <div className="panel center">
+          <Braise outfit={outfit} mood="cheering" />
+          All gathered!
+        </div>
+      )}
       {groups.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-stone-300 bg-surface/80 p-8 text-center">
           <p className="text-sm font-bold text-ink">
-            <MarketBag empty />
+            <Braise outfit={outfit} mood="calm" />
             Your shopping list is empty
           </p>
           <p className="mt-1 text-xs text-muted">
