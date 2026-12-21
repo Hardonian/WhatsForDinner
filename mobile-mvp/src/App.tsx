@@ -1,4 +1,7 @@
 import {
+  tableProfile,
+  weekNeeds,
+  syncWeek,
   award,
   initial,
   kitchen,
@@ -9,14 +12,20 @@ import {
   usedRows,
   type Update,
 } from "./domain/hearth";
-import { Duel, Basket, Passport, Postcard, Reveal } from "./screens/Play";
+import { Duel, Basket, Passport, Reveal } from "./screens/Play";
+import { HearthEffects, useHearthEffects } from "./components/hearthEffects";
+import { Fridge, PinMeal } from "./components/Fridge";
+import { enableSound, sound } from "./audio/sound";
+import { Settings, Volume2, VolumeX } from "lucide-react";
 import {
-  HearthEffects,
-  useHearthEffects,
-  ceramicChime,
-} from "./components/hearthEffects";
-import { Settings } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   MobileError,
   createMockAdapter,
@@ -59,6 +68,11 @@ import {
   wipeAllLocalData,
 } from "./storage/localStore.ts";
 
+const Studio = lazy(() =>
+  import("./screens/PlatingStudio").catch(() => ({
+    default: () => <p>Plating Studio couldn’t load. Your stamps are saved.</p>,
+  })),
+);
 interface ToastState {
   message: string;
   undoLabel?: string;
@@ -88,6 +102,10 @@ export function App() {
     "duel" | "basket" | "recipe" | "reward" | null
   >(null);
   const [box, setBox] = useState(() => readPlaybox());
+  useEffect(() => {
+    enableSound(!box.quiet);
+  }, [box.quiet]);
+  useEffect(() => () => enableSound(false), []);
   const [won, setWon] = useState(false);
   const [busy, setBusy] = useState(false);
   const [reward, setReward] = useState({
@@ -441,6 +459,7 @@ export function App() {
     );
     await persistShoppingItems(nextItems);
     if (!target.checked) {
+      sound("clink");
       showToast({
         message: `Checked off ${target.title}`,
         undoLabel: "Undo",
@@ -510,6 +529,7 @@ export function App() {
 
     generation.current++;
     resetSession((n) => n + 1);
+    enableSound(false);
     setBox(initial);
     open(null);
     setWon(false);
@@ -542,17 +562,50 @@ export function App() {
     });
   };
 
-  const { deck, gallery, basket } = useMemo(
-    () => kitchen(pantry, profile, localLearning, cookTimeFilter, box.expiry),
-    [pantry, profile, localLearning, cookTimeFilter, box.expiry],
+  const squad = useMemo(
+    () => box.cards.slice(0, box.players),
+    [box.cards, box.players],
   );
+  const table = tableProfile(profile, squad);
+  const { deck, gallery, basket } = useMemo(
+    () =>
+      kitchen(
+        pantry,
+        profile,
+        localLearning,
+        cookTimeFilter,
+        box.expiry,
+        squad,
+      ),
+    [pantry, profile, localLearning, cookTimeFilter, box.expiry, squad],
+  );
+  const pins = Object.fromEntries(
+    Object.entries(box.pins).filter(([, pick]) => permits(pick, profile)),
+  );
+  const pin = (pick: DinnerPick) => (
+    <PinMeal pick={pick} pins={pins} update={update} />
+  );
+  const sync = async () => {
+    const needs = weekNeeds(pins, pantry, profile, box.expiry);
+    if (!needs.length) return "Everything is in your pantry.";
+    const result = await persistShoppingItems(
+      syncWeek(shoppingList?.items ?? [], needs),
+    );
+    return result
+      ? "Week synced to Shop."
+      : "Reload the latest list in Shop before syncing.";
+  };
   const safePicks: GenerateDinnerPicksResponse = picksResponse.picks.every(
     (p) => permits(p, profile),
   )
     ? picksResponse
     : { status: "insufficient_matches", picks: [] };
   const finish = async (pick: DinnerPick | null) => {
-    if (busy || (pick ? !permits(pick, profile) : basket.length !== 3)) return;
+    if (
+      busy ||
+      (pick ? !permits(pick, won ? table : profile) : basket.length !== 3)
+    )
+      return;
     setBusy(true);
     const rows = pick
       ? usedRows(pantry, pick.matched_ingredients, box.expiry)
@@ -581,7 +634,7 @@ export function App() {
       );
       const stamps = next.stamps.filter((s) => !box.stamps.includes(s));
       update({ ...next, expiry });
-      if (stamps.length && !box.quiet) ceramicChime();
+      if (stamps.length) sound("chord");
       setPantryCategories(cats);
       savePantryCategories(cats);
       setReward({
@@ -640,6 +693,18 @@ export function App() {
             </div>
 
             <button
+              className="sound-button"
+              aria-label="Kitchen sound"
+              aria-pressed={!box.quiet}
+              onClick={() => {
+                enableSound(box.quiet);
+                if (box.quiet) sound("clink");
+                update({ quiet: !box.quiet });
+              }}
+            >
+              {box.quiet ? <VolumeX size={19} /> : <Volume2 size={19} />}
+            </button>
+            <button
               type="button"
               onClick={() => setSettingsOpen(true)}
               aria-label="Open settings and privacy"
@@ -676,10 +741,13 @@ export function App() {
             {!sheet && activeTab === "picks" && (
               <TonightPicksScreen
                 picksResponse={safePicks}
-                duelReady={deck.length === 5}
+                pin={pin}
+                fridge={<Fridge pins={pins} update={update} sync={sync} />}
+                duelReady={!!profile}
                 basketReady={basket.length === 3}
                 launch={(game) => {
                   setToast(null);
+                  if (game === "basket") sound("lid");
                   open(game);
                 }}
                 loading={picksLoading}
@@ -702,6 +770,8 @@ export function App() {
                 box={box}
                 update={update}
                 gallery={gallery}
+                favorites={box.favorites.filter((p) => permits(p, profile))}
+                pin={pin}
                 select={handleSelectPick}
               />
             )}
@@ -710,6 +780,10 @@ export function App() {
                 {sheet === "duel" && (
                   <Duel
                     deck={deck}
+                    pin={pin}
+                    box={box}
+                    update={update}
+                    household={profile?.allergies ?? []}
                     back={back}
                     select={handleSelectPick}
                     outfit={box.outfit}
@@ -723,18 +797,20 @@ export function App() {
                     finish={() => finish(null)}
                   />
                 )}
-                {sheet === "recipe" && selectedPick && (
-                  <CookViewScreen
-                    pick={selectedPick}
-                    finish={() => finish(selectedPick)}
-                    onBackToPicks={back}
-                    onAddMissingToList={handleAddMissingToList}
-                    onGoToShoppingList={() => {
-                      back();
-                      setActiveTab("list");
-                    }}
-                  />
-                )}
+                {sheet === "recipe" &&
+                  selectedPick &&
+                  permits(selectedPick, won ? table : profile) && (
+                    <CookViewScreen
+                      pick={selectedPick}
+                      finish={() => finish(selectedPick)}
+                      onBackToPicks={back}
+                      onAddMissingToList={handleAddMissingToList}
+                      onGoToShoppingList={() => {
+                        back();
+                        setActiveTab("list");
+                      }}
+                    />
+                  )}
                 {sheet === "reward" && (
                   <Reveal
                     title={reward.title}
@@ -748,9 +824,22 @@ export function App() {
                         ))}
                       </div>
                     )}
-                    {reward.names.length > 0 && (
-                      <Postcard names={reward.names} />
-                    )}
+                    <Suspense fallback={<p>Setting the table…</p>}>
+                      <Studio
+                        title={
+                          reward.names.length
+                            ? "Mystery Basket"
+                            : selectedPick!.title
+                        }
+                        ingredients={
+                          reward.names.length
+                            ? reward.names
+                            : selectedPick!.ingredients
+                        }
+                        settings={box.plating}
+                        update={update}
+                      />
+                    </Suspense>
                     <button
                       className="secondary"
                       onClick={() => {

@@ -1,4 +1,5 @@
 import {
+  BoxGeometry,
   BufferGeometry,
   Group,
   LatheGeometry,
@@ -213,6 +214,97 @@ export function createHearth(gl: WebGL2RenderingContext, celebrate: boolean) {
     return node;
   }
 
+  // Positions in normalized screen space keep the shelf legible on narrow cards.
+  const shelf = part(scene, new BoxGeometry(2, 0.19, 3.45), 0xffedca);
+  shelf.node.position.y = -0.105;
+  const shelves = [
+    [1, 0.921, 0.787],
+    [0.64, 0.42, 0.36],
+    [0.51, 0.21, 0.19],
+  ];
+  // Match these x coordinates to the tap regions below.
+  const anchors = [-0.8, 0.64, -0.49, 0.408, 0.876];
+  const minis = anchors.map((x, i) => {
+    const root = new Group();
+    scene.add(root);
+    const shadow = part(root, quad, 0x321719, -0.55);
+    shadow.node.position.set(0, 0.018, 0.18);
+    shadow.node.scale.set(0.68, 0.13, 1);
+    const sparkle = part(root, quad, 0xffdd65, -1);
+    sparkle.node.position.set(0.24, 1.2, 0.57);
+    return { root, sparkle, x, age: 2, z: [-0.45, -0.42, 0.6, 0.43, 0.55][i] };
+  });
+  const [herb, kettle, jars, whisk, soy] = minis.map((m) => m.root);
+  lathe(herb, 0xe27c50, [
+    [0, 0],
+    [0.29, 0],
+    [0.42, 0.64],
+    [0, 0.64],
+  ]);
+  ring(herb, 0xffcd7c, 0.59, 0.406, 0.055);
+  ring(herb, 0xffefd0, 0.25, 0.34, 0.034);
+  for (let i = -2; i <= 2; i++) {
+    oval(
+      herb,
+      i % 2 ? 0x428551 : 0x84b551,
+      i * 0.191,
+      1.01 - i * i * 0.052,
+      (i % 2) * 0.09,
+      0.144,
+      0.424,
+      0.11,
+    ).rotation.z = -i * 0.54;
+  }
+  oval(kettle, 0xd9713c, 0, 0.42, 0, 0.49, 0.44, 0.45, 0.65);
+  ring(kettle, 0x4e2422, 0.7, 0.39, 0.053).rotation.x = 0;
+  ring(kettle, 0xffbc68, 0.736, 0.31, 0.041);
+  oval(kettle, 0x542525, 0, 0.86, 0, 0.106, 0.1, 0.11);
+  oval(kettle, 0xc47442, -0.46, 0.46, 0, 0.115, 0.32, 0.121).rotation.z = 0.73;
+  for (let i = 0; i < 2; i++) {
+    const x = i * 0.46 - 0.23,
+      h = 0.57 + i * 0.19;
+    oval(jars, i ? 0xb63d2d : 0xffbd36, x, h / 2, 0, 0.24, h * 0.56, 0.23);
+    oval(jars, 0xffedc8, x, h * 0.5, 0.205, 0.128, 0.11, 0.043);
+    oval(jars, 0x793e28, x, h, 0, 0.19, 0.085, 0.19);
+  }
+  lathe(whisk, 0x4b9281, [
+    [0, 0],
+    [0.222, 0],
+    [0.29, 0.59],
+    [0, 0.59],
+  ]);
+  ring(whisk, 0xffdd9c, 0.56, 0.29, 0.025);
+  oval(whisk, 0xcb813f, 0, 0.71, 0, 0.094, 0.47, 0.096);
+  for (let j = -3; j < 4; j++)
+    oval(whisk, 0xffc568, j * 0.049, 1.22, 0, 0.027, 0.267, 0.04).rotation.z =
+      -j * 0.17;
+  lathe(soy, 0x572427, [
+    [0, 0],
+    [0.25, 0.031],
+    [0.23, 0.37],
+    [0.117, 0.73],
+    [0.11, 0.94],
+    [0, 0.94],
+  ]);
+  ring(soy, 0xffe1ae, 0.3, 0.234, 0.053);
+  oval(soy, 0xe03c25, 0, 0.935, 0, 0.219, 0.115, 0.22);
+  const glow = part(scene, quad, 0xff9737, -0.6);
+  const weather = Array.from({ length: 28 }, () =>
+    part(scene, quad, 0xffda83, -1),
+  );
+  const lanterns = Array.from({ length: 5 }, () => {
+    const node = new Group();
+    scene.add(node);
+    oval(node, 0xffa340, 0, 0, 0, 1, 1, 0.9, 0);
+    oval(node, 0xffdf87, -0.16, 0, 0.75, 0.55, 0.68, 0.25, 0);
+    for (const side of [-1, 1]) {
+      oval(node, 0x9e3921, 0, side * 0.88, 0, 0.66, 0.13, 0.58, 0);
+    }
+    const halo = part(scene, quad, 0xff7430, -0.8);
+    halo.node.scale.set(0.56, 0.62, 1);
+    return { node, halo };
+  });
+
   const pot = new Group(),
     lid = new Group(),
     sprout = new Group(),
@@ -371,13 +463,84 @@ export function createHearth(gl: WebGL2RenderingContext, celebrate: boolean) {
     pitch: 0,
     x: 0,
     y: 0,
-    tap: () => {
+    tap: (x = 0, y = 0) => {
+      const mini = minis.find(
+        (m) =>
+          m.root.visible && Math.abs(m.x - x) < 0.115 && y > 0.46 && y < 0.98,
+      );
+      if (mini) {
+        mini.age = 0;
+        return true;
+      }
       hop = 0;
+      return false;
     },
   };
-  function draw(dt: number, counter: number, outfit: number, rescues: number) {
+  function draw(
+    dt: number,
+    counter: number,
+    outfit: number,
+    rescues: number,
+    stamps: number,
+    fade = 1,
+  ) {
     time += dt;
     hop += dt;
+    const width = camera.right;
+    shelf.node.scale.x = width;
+    shelf.rgb.fromArray(shelves[counter] ?? shelves[0]);
+    glow.node.position.set(counter === 1 ? width * 0.57 : 0, 0.16, 1.4);
+    glow.node.scale.set(
+      counter === 1 ? 2.3 : 3.5,
+      counter === 1 ? 1.26 : 0.58,
+      1,
+    );
+    glow.finish = counter === 1 ? -0.47 : counter === 2 ? -0.78 : -0.16;
+    minis.forEach((m, i) => {
+      const { root, sparkle } = m;
+      root.visible = i < stamps;
+      if (!root.visible) return;
+      m.age += dt;
+      const u = Math.min(1, m.age / 0.64);
+      root.position.set(m.x * width, Math.sin(Math.PI * u) * 0.1, m.z);
+      root.scale.setScalar(Math.min(1.2, width * 0.214));
+      root.rotation.z = 0.28 * Math.sin(4 * Math.PI * u) * (1 - u);
+      sparkle.node.visible = u < 1;
+      sparkle.node.scale.setScalar(0.48 * Math.sin(u * Math.PI));
+      sparkle.node.position.y = 1.08 + u * 0.63;
+    });
+    lanterns.forEach(({ node, halo }, i) => {
+      node.visible = halo.node.visible = counter === 2;
+      const u = (i * 0.223 + time * 0.036) % 1;
+      node.position.set(
+        width * (i * 0.39 - 0.81) + 0.13 * Math.sin(time + i),
+        0.28 + u * 3.02,
+        -1.8,
+      );
+      halo.node.position.copy(node.position);
+      halo.finish = -0.88 * Math.sin(u * Math.PI);
+      node.scale.setScalar(0.185 * Math.sin(u * Math.PI));
+      node.scale.y *= 1.42;
+    });
+    weather.forEach(({ node, rgb }, i) => {
+      const rain = counter === 1;
+      node.visible = counter !== 2 && (!(i % 2) || fade > 0);
+      if (!node.visible) return;
+      const u =
+        (time * (rain ? 0.19 : 0.063) * (1 + (i % 4) * 0.32) + i * 0.413) % 1;
+      node.position.set(
+        width * (((i * 0.618) % 1) * 1.9 - 0.95) +
+          Math.sin(time * 0.85 + i) * (rain ? 0.018 : 0.18),
+        rain ? 3.22 - u * 3 : 0.25 + u * 2.92,
+        -1.61,
+      );
+      node.scale.set(rain ? 0.033 : 0.061, rain ? 0.213 : 0.065, 1);
+      node.rotation.z = rain ? -0.1 : 0;
+      if (rain) rgb.set(0.84, 0.94, 1);
+      else rgb.set(1, 0.87, 0.44);
+      weather[i].finish =
+        -(rain ? 0.79 : 1.24) * Math.sin(u * Math.PI) * (i % 2 ? fade : 1);
+    });
     const ease = 1 - Math.exp(-12 * dt);
     const target = lights[counter] ?? lights[0];
     tint.lerp(target, lit ? 1 - Math.exp(-4 * dt) : 1);
@@ -392,7 +555,7 @@ export function createHearth(gl: WebGL2RenderingContext, celebrate: boolean) {
     pot.rotation.y += (input.yaw - pot.rotation.y) * ease;
     pot.rotation.x += (input.pitch - pot.rotation.x) * ease;
     pot.scale.set(1 - stretch * 0.6, 1 + stretch, 1 - stretch * 0.6);
-    pot.position.y = 0.36 * bounce + 0.12 * pop;
+    pot.position.y = 0.36 * bounce + 0.26 * pop;
     const lift = outfit === 2 ? 0.34 : outfit === 1 ? 0.49 : 0.63;
     lid.position.y =
       1.568 + 0.031 * Math.sin(time * 3) + lift * pop + 0.11 * bounce;
@@ -414,7 +577,10 @@ export function createHearth(gl: WebGL2RenderingContext, celebrate: boolean) {
     ember.finish = -0.45 - 0.09 * Math.sin(time * 6);
     particles.forEach((p, i) => {
       const { node } = p;
-      node.visible = true;
+      // Interleave the survivors across both steam jets and spark colors.
+      const surplus = i < 10 ? i >= 5 : i % 2 === 1;
+      node.visible = !surplus || fade > 0;
+      if (!node.visible) return;
       if (i < 10) {
         const u = (time * 0.48 + i * 0.381) % 1;
         const size = (0.12 + 0.3 * u) * (1 + pop + 0.5 * bounce);
@@ -454,6 +620,7 @@ export function createHearth(gl: WebGL2RenderingContext, celebrate: boolean) {
         node.rotation.z = i + joy * 7;
         p.finish = -1.6 * (1 - joy);
       }
+      if (surplus) p.finish *= fade;
     });
     scene.updateMatrixWorld();
     gl.uniform3f(light, tint.x, tint.y, tint.z);

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useContext, useEffect, useId, useState } from "react";
 import "./hearth.css";
+import { sound } from "../audio/sound";
 import { Braise } from "./Braise";
 import { HearthEffects } from "./hearthEffects";
 import { counters } from "../domain/hearth";
@@ -111,47 +112,58 @@ function KitchenWindow() {
         ry="20"
         fill={"url(#" + id + "glow)"}
       />
-      {/* A shelf herb, celadon teacup, and chopsticks */}
-      <ellipse cx="43" cy="118" rx="31" ry="5" fill="#512619" opacity=".32" />
-      <path fill="#ffe4b0" d="M24 89h35l-5 25q-13 6-26 0Z" />
-      <path
-        fill="#ce5332"
-        d="M21 88h41v7H21zM26 104l5-5 5 5 5-5 5 5 5-5 6 5-1 5-5-5-5 5-5-5-5 5-5-5-4 4z"
-      />
-      {[-64, -28, 4, 43, 72].map((angle, i) => (
-        <g key={angle} transform={`translate(42 89) rotate(${angle})`}>
-          <path
-            fill={["#347051", "#78a645", "#316244", "#8fae43", "#467846"][i]}
-            d="M0 0Q-21-14 0-36Q15-15 0 0"
-          />
-          <path stroke="#c5d66d" d="M0 0v-26" />
-        </g>
-      ))}
-      <ellipse cx="309" cy="121" rx="31" ry="5" fill="#512619" opacity=".32" />
-      <path d="M288 89h42l-4 27q-15 8-34 0Z" fill="#60998b" />
-      <path
-        d="M291 106q17 5 36 0m-36 5q17 5 36 0"
-        stroke="#fff3ca"
-        strokeWidth="2"
-        fill="none"
-      />
-      <ellipse
-        cx="309"
-        cy="90"
-        rx="20"
-        ry="5"
-        fill="#413127"
-        stroke="#ffebbe"
-        strokeWidth="3"
-      />
-      <path
-        d="M309 92l-9-37m15 37 7-40"
-        stroke="#743c26"
-        strokeWidth="4"
-        strokeLinecap="round"
-      />
-      <path d="M301 62l-1-7m21 4 1-7" stroke="#ffbf58" strokeWidth="4" />
-      <g transform="translate(279 27)">
+      <g className="sun-rays" fill="#fff6bd" opacity=".27">
+        <path d="M47 5h32l94 101h-59zM87 5h9l99 101h-14z" />
+      </g>
+      <g className="flat-props">
+        <ellipse cx="43" cy="118" rx="31" ry="5" fill="#512619" opacity=".32" />
+        <path fill="#ffe4b0" d="M24 89h35l-5 25q-13 6-26 0Z" />
+        <path
+          fill="#ce5332"
+          d="M21 88h41v7H21zM26 104l5-5 5 5 5-5 5 5 5-5 6 5-1 5-5-5-5 5-5-5-5 5-5-5-4 4z"
+        />
+        {[-64, -28, 4, 43, 72].map((angle, i) => (
+          <g key={angle} transform={`translate(42 89) rotate(${angle})`}>
+            <path
+              fill={["#347051", "#78a645", "#316244", "#8fae43", "#467846"][i]}
+              d="M0 0Q-21-14 0-36Q15-15 0 0"
+            />
+            <path stroke="#c5d66d" d="M0 0v-26" />
+          </g>
+        ))}
+        <ellipse
+          cx="309"
+          cy="121"
+          rx="31"
+          ry="5"
+          fill="#512619"
+          opacity=".32"
+        />
+        <path d="M288 89h42l-4 27q-15 8-34 0Z" fill="#60998b" />
+        <path
+          d="M291 106q17 5 36 0m-36 5q17 5 36 0"
+          stroke="#fff3ca"
+          strokeWidth="2"
+          fill="none"
+        />
+        <ellipse
+          cx="309"
+          cy="90"
+          rx="20"
+          ry="5"
+          fill="#413127"
+          stroke="#ffebbe"
+          strokeWidth="3"
+        />
+        <path
+          d="M309 92l-9-37m15 37 7-40"
+          stroke="#743c26"
+          strokeWidth="4"
+          strokeLinecap="round"
+        />
+        <path d="M301 62l-1-7m21 4 1-7" stroke="#ffbf58" strokeWidth="4" />
+      </g>
+      <g className="lantern" transform="translate(279 27)">
         <circle r="43" fill={"url(#" + id + "glow)"} />
         <path stroke="#52291b" strokeWidth="3" d="M0-27v56" />
         <rect x="-8" y="-18" width="16" height="36" rx="2" fill="#652a1b" />
@@ -182,11 +194,19 @@ export function Hearth({ celebrate = false }: { celebrate?: boolean }) {
     <div
       className="hearth"
       data-counter={counter}
+      data-joy={celebrate}
       role="group"
       aria-label={counters[counter] + (rescues ? " · Pantry rescue" : "")}
     >
       <KitchenWindow />
       <Braise outfit={outfit} mood={celebrate ? "cheering" : "calm"} />
+      {flat && (
+        <button
+          className="flat-tap"
+          aria-label="Play with Braise"
+          onClick={() => sound("lid")}
+        />
+      )}
       {!flat && load && (
         <Suspense fallback={null}>
           <Diorama celebrate={celebrate} />

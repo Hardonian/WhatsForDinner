@@ -113,7 +113,7 @@ export function SettingsModal({
               aria-pressed={box.quiet}
               onClick={() => update({ quiet: !box.quiet })}
             >
-              Quiet mode · {box.quiet ? "On" : "Off · Stamp chimes"}
+              Quiet mode · {box.quiet ? "On" : "Off · Sounds enabled"}
             </button>
           </section>
           <section className="rounded-2xl border border-line bg-surface p-3.5">
@@ -245,7 +245,8 @@ export function SettingsModal({
                 <p className="mt-0.5 text-xs leading-relaxed text-red-900">
                   Permanently wipes your pantry inventory, taste profile,
                   allergens, pick feedback weights, shopping list, Passport,
-                  cosmetics, settings and local telemetry.
+                  Fridge Board, Flavor Cards, Plating Studio preferences,
+                  cosmetics, sound settings and local telemetry.
                 </p>
               </div>
             </div>

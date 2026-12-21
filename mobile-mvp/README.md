@@ -61,6 +61,10 @@ To switch to live Supabase Edge Functions & PostgREST (after the two-user stagin
 npm run typecheck
 npm run lint
 npm test
-npm run test:e2e
 npm run build
+npm run test:e2e
+npm run test:hearth
+npm run test:diorama
+npm run test:expansion
+node tests/audit-dist.mjs
 ```

@@ -22,6 +22,8 @@ import type {
 } from "../contracts/types.ts";
 
 interface TonightPicksScreenProps {
+  pin: (pick: DinnerPick) => React.ReactNode;
+  fridge: React.ReactNode;
   duelReady: boolean;
   basketReady: boolean;
   launch: (game: "duel" | "basket") => void;
@@ -45,6 +47,8 @@ const TIME_OPTIONS: Array<{ value: CookTimeFilter; label: string }> = [
 ];
 
 export function TonightPicksScreen({
+  pin,
+  fridge,
   duelReady,
   basketReady,
   launch,
@@ -69,7 +73,7 @@ export function TonightPicksScreen({
       <button onClick={() => launch("duel")} disabled={!duelReady}>
         <Swords />
         Dinner Duel
-        <em>{duelReady ? "2 players · 60 sec" : "Needs 5 eligible picks"}</em>
+        <em>{duelReady ? "2–4 players · 60 sec" : "Needs eligible picks"}</em>
       </button>
       <button onClick={() => launch("basket")} disabled={!basketReady}>
         <ShoppingBasket />
@@ -169,6 +173,7 @@ export function TonightPicksScreen({
         /* Insufficient Matches State (Fail-Closed Safety & Filter Recovery) */
         <>
           {games}
+          {fridge}
           <section
             aria-live="polite"
             className="rounded-3xl border border-amber-300 bg-amber-50/90 p-5 text-center"
@@ -366,10 +371,12 @@ export function TonightPicksScreen({
                       <span>Not tonight</span>
                     </button>
                   </div>
+                  {pin(pick)}
                 </article>
                 {index === 0 && (
                   <>
                     {games}
+                    {fridge}
                     <h3 className="aisle">More from your pantry</h3>
                   </>
                 )}

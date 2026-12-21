@@ -363,6 +363,7 @@ try {
 
     // 3D: Dinner Duel cards safety check + STEP 4 (P1 & P2 swipes -> Showtime Reveal -> Let's Cook This)
     await page.getByRole("button", { name: /Dinner Duel/ }).click();
+    await page.getByRole("button", { name: "Start Duel" }).click();
     await page.getByRole("heading", { name: "Would you cook this?" }).waitFor();
     await assertNoHorizontalOverflow("Dinner Duel");
 
@@ -510,13 +511,13 @@ try {
     await page.getByRole("button", { name: "Basket cleared!" }).click();
 
     const postcard = page.locator(
-      'svg.postcard[aria-label="Mystery Basket postcard"]',
+      'canvas.postcard[aria-label="Mystery Basket postcard"]',
     );
     await postcard.waitFor();
     const postcardBox = await postcard.boundingBox();
     assert.ok(
       postcardBox && postcardBox.width > 100 && postcardBox.height > 80,
-      "Mystery Basket dish postcard SVG should render cleanly",
+      "Mystery Basket dish postcard PNG preview should render cleanly",
     );
     const postcardText = await postcard.textContent();
     assert.ok(

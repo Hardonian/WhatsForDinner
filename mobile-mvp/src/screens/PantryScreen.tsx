@@ -1,3 +1,4 @@
+import { sound } from "../audio/sound";
 import { Braise, Produce } from "../components/Braise";
 import { rescue, daysTo, type Playbox, type Update } from "../domain/hearth";
 import { MarketBag } from "../components/FoodArt";
@@ -897,7 +898,10 @@ export function PantryScreen({
                   key={item.id}
                   className={rescue(date) ? "tile rescue" : "tile"}
                   style={{ animationDelay: (index % 6) * 55 + "ms" }}
-                  onClick={() => inspect(item.id)}
+                  onClick={() => {
+                    sound("clink");
+                    inspect(item.id);
+                  }}
                 >
                   <Produce name={item.ingredient} />
                   {item.ingredient} × {item.quantity ?? 1}

@@ -1,16 +1,19 @@
 import { useContext, useEffect, useRef } from "react";
 import { HearthEffects } from "./hearthEffects";
+import { sound } from "../audio/sound";
+import { frameBudget } from "./frameBudget";
 import { createHearth } from "./hearthRenderer";
 
 export default function Diorama({ celebrate }: { celebrate: boolean }) {
   const host = useRef<HTMLButtonElement>(null);
-  const { counter, outfit, rescues, paused, fail } = useContext(HearthEffects)!;
-  const state = useRef({ counter, outfit, rescues, paused });
+  const { counter, outfit, rescues, stamps, paused, fail } =
+    useContext(HearthEffects)!;
+  const state = useRef({ counter, outfit, rescues, stamps, paused });
   const sync = useRef<() => void>(() => {});
   useEffect(() => {
-    state.current = { counter, outfit, rescues, paused };
+    state.current = { counter, outfit, rescues, stamps, paused };
     sync.current();
-  }, [counter, outfit, rescues, paused]);
+  }, [counter, outfit, rescues, stamps, paused]);
 
   useEffect(() => {
     const button = host.current!;
@@ -45,20 +48,23 @@ export default function Diorama({ celebrate }: { celebrate: boolean }) {
       visible = false,
       lost = false,
       warmed = false;
+    const budget = frameBudget();
     function render(now: number) {
-      const { counter, outfit, rescues } = state.current;
+      const { counter, outfit, rescues, stamps } = state.current;
       // Some drivers compile on the first draw. Leave the SVG in place until
       // that draw completes, before starting the 1.2 second celebration.
       if (!warmed) {
-        scene.draw(0, counter, outfit, rescues);
+        scene.draw(0, counter, outfit, rescues, stamps);
         warmed = true;
         frame = requestAnimationFrame(render);
         return;
       }
       const dt = last ? Math.min((now - last) / 1000, 0.05) : 1 / 60;
+      const fade = budget(last ? now - last : 0);
+      if (fade === 0 && !button.dataset.budget) button.dataset.budget = "half";
       last = now;
       if (!button.dataset.ready) button.dataset.ready = "true";
-      scene.draw(dt, counter, outfit, rescues);
+      scene.draw(dt, counter, outfit, rescues, stamps, fade);
       frame = requestAnimationFrame(render);
     }
     const update = () => {
@@ -118,7 +124,14 @@ export default function Diorama({ celebrate }: { celebrate: boolean }) {
     }
     function up(e: PointerEvent) {
       if (drag?.id !== e.pointerId) return;
-      if (drag.distance < 7) input.tap();
+      if (drag.distance < 7) {
+        const r = button.getBoundingClientRect();
+        const prop = input.tap(
+          ((e.clientX - r.left) / r.width) * 2 - 1,
+          (e.clientY - r.top) / r.height,
+        );
+        sound(prop ? "clink" : "lid");
+      }
       reset();
     }
     function leave() {
@@ -129,7 +142,10 @@ export default function Diorama({ celebrate }: { celebrate: boolean }) {
     button.addEventListener(
       "click",
       (e) => {
-        if (e.detail === 0) input.tap();
+        if (e.detail === 0) {
+          input.tap();
+          sound("lid");
+        }
       },
       options,
     );

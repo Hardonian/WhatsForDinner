@@ -1,11 +1,13 @@
 import type {
   DinnerPick,
+  ShoppingItem,
   Ingredient,
   TasteProfile,
   LocalPreferenceLearning,
 } from "../contracts/types.ts";
 import {
   generateDinnerPicksLocal,
+  diffRecipeIngredients,
   ingredientNamesMatch,
   RECIPE_CATALOG,
   recipeMatchesAllergen,
@@ -29,7 +31,30 @@ export const outfits = [
   "Chef & apron",
   "Market headband",
 ];
+export const props = [
+  "Herb pot",
+  "Copper kettle",
+  "Spice jars",
+  "Bamboo whisk",
+  "Soy cruet",
+];
+export interface FlavorCard {
+  name: string;
+  color: string;
+  tastes: string[];
+  allergies: string[];
+}
+export interface Plating {
+  glaze: number;
+  garnish: number;
+  mood: number;
+}
 export interface Playbox {
+  cards: FlavorCard[];
+  players: number;
+  pins: Record<string, DinnerPick>;
+  favorites: DinnerPick[];
+  plating: Plating;
   theme: "light" | "dark" | "system";
   reduced: boolean;
   quiet: boolean;
@@ -41,6 +66,18 @@ export interface Playbox {
   cuisines: string[];
 }
 export const initial: Playbox = {
+  cards: ["Chef", "Partner", "Little Explorer", "Spice Fiend"].map(
+    (name, i) => ({
+      name,
+      color: ["#c44928", "#3a795c", "#8961ab", "#dd9929"][i],
+      tastes: [],
+      allergies: [],
+    }),
+  ),
+  players: 2,
+  pins: {},
+  favorites: [],
+  plating: { glaze: 0, garnish: 0, mood: 0 },
   theme: "light",
   reduced: false,
   quiet: true,
@@ -51,15 +88,61 @@ export const initial: Playbox = {
   dishes: [],
   cuisines: [],
 };
+function validPlating(p: Plating) {
+  return (
+    p &&
+    [0, 1, 2, 3].includes(p.glaze) &&
+    [0, 1, 2, 3].includes(p.garnish) &&
+    [0, 1, 2].includes(p.mood)
+  );
+}
 const key = STORAGE_PREFIX + "hearthline";
 export function readPlaybox(storage = getDefaultStorage()): Playbox {
   try {
     const data = JSON.parse(storage.getItem(key) ?? "null");
-    return Array.isArray(data?.stamps) &&
-      Array.isArray(data.dishes) &&
-      data.expiry
-      ? { ...initial, ...data }
-      : initial;
+    if (
+      !Array.isArray(data?.stamps) ||
+      !Array.isArray(data.dishes) ||
+      !data.expiry
+    )
+      return initial;
+    const saved: Playbox = { ...initial, ...data };
+    // Older installs kept titles alone. Recover catalog dishes for planning.
+    if (!Array.isArray(data.favorites)) {
+      saved.favorites = [...RECIPE_CATALOG, ...variants]
+        .filter((r) => saved.dishes.includes(r.title))
+        .map((r) => ({
+          id: r.id,
+          title: r.title,
+          ingredients: r.ingredients,
+          steps: r.steps,
+          cook_time_minutes: r.minutes,
+          dietary_flags: r.dietary_flags,
+          allergen_flags: r.allergens,
+          ...diffRecipeIngredients(r, []),
+        }));
+    }
+    if (!saved.pins || typeof saved.pins !== "object") saved.pins = {};
+    if (!validPlating(saved.plating)) saved.plating = initial.plating;
+    if (![2, 3, 4].includes(saved.players)) saved.players = 4;
+    if (
+      !Array.isArray(saved.cards) ||
+      saved.cards.length !== 4 ||
+      saved.cards.some(
+        (c) =>
+          !Array.isArray(c?.allergies) ||
+          !Array.isArray(c.tastes) ||
+          ![...c.allergies, ...c.tastes].every((a) => typeof a === "string"),
+      )
+    ) {
+      // Require a fresh review before playing with incomplete local safety data.
+      saved.cards = initial.cards.map((c) => ({
+        ...c,
+        allergies: ["review required"],
+      }));
+    }
+    saved.quiet = saved.quiet !== false;
+    return saved;
   } catch {
     return initial;
   }
@@ -87,7 +170,22 @@ export function rescue(date?: string) {
 }
 
 export function permits(pick: DinnerPick, profile: TasteProfile | null) {
-  if (!profile || !Array.isArray(profile.allergies)) return false;
+  if (
+    !profile ||
+    !Array.isArray(profile.allergies) ||
+    !pick ||
+    ![
+      pick.ingredients,
+      pick.matched_ingredients,
+      pick.dietary_flags,
+      pick.allergen_flags,
+    ].every(
+      (rows) => Array.isArray(rows) && rows.every((r) => typeof r === "string"),
+    ) ||
+    !Array.isArray(pick.missing_items) ||
+    !pick.missing_items.every((row) => typeof row?.title === "string")
+  )
+    return false;
   const recipe = {
     ...pick,
     ingredients: [
@@ -141,24 +239,27 @@ export function kitchen(
   learning: LocalPreferenceLearning,
   minutes: number | null,
   expiry: Playbox["expiry"],
+  squad?: FlavorCard[],
 ) {
+  const table = squad ? tableProfile(profile, squad) : profile;
   const excluded = [...learning.dismissedPickIds, ...learning.swappedPickIds];
-  const batch = (ids: string[], time = 120) =>
+  const batch = (ids: string[], time = 120, tastes = profile) =>
     generateDinnerPicksLocal(
       pantry,
-      profile ?? undefined,
+      tastes ?? undefined,
       { cook_time_minutes: time, exclude_pick_ids: ids },
       learning,
     ).picks;
-  const first = batch(excluded, minutes ?? 120);
+  const first = batch(excluded, minutes ?? 120, table);
   const next = batch(
     [...excluded, ...first.slice(0, 2).map((p) => p.id)],
     minutes ?? 120,
+    table,
   );
   const deck = [
     ...first,
     ...next.filter((p) => !first.some((f) => f.id === p.id)),
-  ];
+  ].filter((p) => permits(p, table));
   const eligible = batch(excluded);
   const gallery = eligible.length
     ? generateDinnerPicksLocal(
@@ -229,6 +330,9 @@ export function award(
     ...box,
     cuisines: [...cuisines],
     stamps: [...stamps],
+    favorites: pick
+      ? [pick, ...box.favorites.filter((p) => p.title !== pick.title)]
+      : box.favorites,
     dishes: [...new Set([...box.dishes, pick?.title ?? "Mystery Basket"])],
   };
 }
@@ -251,4 +355,98 @@ export function usedRows(
           ingredientNamesMatch(r.ingredient, p.ingredient),
         ) === i,
     );
+}
+
+export function tableProfile(
+  profile: TasteProfile | null,
+  cards: FlavorCard[],
+): TasteProfile | null {
+  if (
+    !profile ||
+    !Array.isArray(profile.allergies) ||
+    cards.length < 2 ||
+    cards.length > 4 ||
+    cards.some(
+      (c) =>
+        !Array.isArray(c?.allergies) ||
+        !c.allergies.every((a) => typeof a === "string" && a.trim()) ||
+        !Array.isArray(c.tastes),
+    )
+  )
+    return null;
+  return {
+    ...profile,
+    allergies: [
+      ...new Set([...profile.allergies, ...cards.flatMap((c) => c.allergies)]),
+    ],
+    cuisines: [
+      ...new Set([
+        ...(profile.cuisines ?? []),
+        ...cards.flatMap((c) => c.tastes),
+      ]),
+    ],
+  };
+}
+
+export const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+// Rebuild requirements even for ingredients that were on hand when pinned.
+export function requirements(pick: DinnerPick): ShoppingItem[] {
+  const recipe = [...RECIPE_CATALOG, ...variants].find(
+    (r) => r.id === pick.id && r.title === pick.title,
+  );
+  const rows = pick.ingredients.map(
+    (title) =>
+      pick.missing_items.find((m) => ingredientNamesMatch(title, m.title)) ??
+      diffRecipeIngredients(
+        { ingredients: [title], defaultUnits: recipe?.defaultUnits },
+        [],
+      ).missing_items[0],
+  );
+  for (const item of pick.missing_items)
+    if (!rows.some((r) => ingredientNamesMatch(r.title, item.title)))
+      rows.push(item);
+  return rows;
+}
+
+export function weekNeeds(
+  pins: Playbox["pins"],
+  pantry: Ingredient[],
+  profile: TasteProfile | null,
+  expiry: Playbox["expiry"] = {},
+) {
+  const totals: ShoppingItem[] = [];
+  for (const day of days) {
+    const pick = pins[day];
+    if (!pick || !permits(pick, profile)) continue;
+    for (const item of requirements(pick)) {
+      const row = totals.find((r) => ingredientNamesMatch(item.title, r.title));
+      if (row) row.qty += item.qty;
+      else totals.push({ ...item, checked: false });
+    }
+  }
+  for (const row of pantry) {
+    if (daysTo(expiry[row.id]) < 0) continue;
+    const match = totals.find((i) =>
+      ingredientNamesMatch(i.title, row.ingredient),
+    );
+    if (match) match.qty -= Math.max(0, row.quantity ?? 0);
+  }
+  return totals.filter((i) => i.qty > 0);
+}
+
+// Top up outstanding requests. Running sync twice leaves the same cart.
+export function syncWeek(existing: ShoppingItem[], needs: ShoppingItem[]) {
+  const list: ShoppingItem[] = [];
+  for (const item of existing) {
+    const prior = list.find((i) => ingredientNamesMatch(i.title, item.title));
+    if (!prior) list.push({ ...item });
+    else if (prior.checked === item.checked) prior.qty += item.qty;
+    else if (!item.checked) Object.assign(prior, item);
+  }
+  for (const item of needs) {
+    const prior = list.find((i) => ingredientNamesMatch(i.title, item.title));
+    if (!prior) list.push({ ...item });
+    else if (prior.checked || prior.qty < item.qty) Object.assign(prior, item);
+  }
+  return list;
 }
