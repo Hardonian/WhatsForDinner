@@ -1,3 +1,4 @@
+import { MarketBag } from "../components/FoodArt";
 import {
   Camera,
   Check,
@@ -66,7 +67,7 @@ const CATEGORY_DOT: Record<PantryCategory, string> = {
   produce: "bg-emerald-600",
   protein: "bg-amber-600",
   pantry: "bg-stone-500",
-  dairy_alt: "bg-sky-600",
+  dairy_alt: "bg-amber-800",
   spices: "bg-orange-600",
 };
 
@@ -141,12 +142,22 @@ export function PantryScreen({
     }
   };
 
+  const scanWithPreview = async (request: ScanPantryRequest) => {
+    const items = await onScanImage(request);
+    if (
+      isMockMode &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      await new Promise((resolve) => window.setTimeout(resolve, 1050));
+    }
+    return items;
+  };
   const runDemoScan = async (imageType: ScanPantryRequest["imageType"]) => {
     setScanError(null);
     setScanning(true);
     try {
       // Minimal valid placeholder base64 for offline OCR fixture (never stored).
-      const items = await onScanImage({
+      const items = await scanWithPreview({
         imageBase64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB",
         imageType,
       });
@@ -169,7 +180,7 @@ export function PantryScreen({
     setScanning(true);
     try {
       const base64 = await readFileAsBase64(file);
-      const items = await onScanImage({
+      const items = await scanWithPreview({
         imageBase64: base64 || "iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB",
         imageType: pendingScanType,
       });
@@ -273,80 +284,74 @@ export function PantryScreen({
         accept="image/*"
         capture="environment"
         onChange={handleFileSelected}
-        className="sr-only"
+        className="hidden"
         aria-label="Choose fridge or receipt photo"
       />
 
       {/* Hero Camera / Receipt Scan Card */}
+      <div className="page-heading">
+        <h2>My Pantry</h2>
+        <span>{pantry.length} items</span>
+      </div>
       <section
         aria-label="Scan pantry or receipt"
-        className="rounded-3xl bg-[#1B6B4A] p-4 text-white shadow-sm"
+        className={scanning ? "scan scanning" : "scan"}
       >
-        <div className="flex items-start justify-between gap-3">
+        <div className="scene">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-100">
-              Pantry First
-            </p>
-            <h2 className="mt-0.5 text-lg font-bold leading-snug">
-              Snap your fridge or receipt
-            </h2>
-            <p className="mt-1 text-xs leading-relaxed text-emerald-50/90">
-              Review detected items before saving. Photos are processed on demand
-              and never saved on your device.
+            <h3 aria-live="polite">
+              {scanning ? (
+                "Scanning…"
+              ) : (
+                <>
+                  What’s in
+                  <br />
+                  your fridge?
+                </>
+              )}
+            </h3>
+            <p>
+              Review before saving.
+              <br />
+              Photos aren’t stored.
             </p>
           </div>
-          <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold">
-            {pantry.length} items
-          </span>
+          <div className="finder">
+            <MarketBag />
+            <i />
+            <i />
+          </div>
         </div>
-
-        <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 gap-2">
           <button
-            type="button"
             disabled={scanning}
+            className="cta"
             onClick={() => triggerScanPicker("fridge_photo")}
-            className="flex min-h-[46px] items-center justify-center gap-2 rounded-2xl bg-white px-3 py-2.5 text-sm font-semibold text-[#14553A] shadow-xs transition active:scale-[0.98] disabled:opacity-60"
           >
-            <Camera className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Snap Fridge</span>
+            <Camera size={18} /> Snap Fridge
           </button>
           <button
-            type="button"
             disabled={scanning}
+            className="secondary"
             onClick={() => triggerScanPicker("receipt")}
-            className="flex min-h-[46px] items-center justify-center gap-2 rounded-2xl bg-[#134E36] px-3 py-2.5 text-sm font-semibold text-white ring-1 ring-white/25 transition active:scale-[0.98] disabled:opacity-60"
           >
-            <ReceiptText className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Scan Receipt</span>
+            <ReceiptText size={17} /> Scan Receipt
           </button>
         </div>
-
         {isMockMode && (
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-black/15 px-3 py-2">
-            <span className="text-xs text-emerald-50">
-              Offline prototype OCR:
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={scanning}
-                onClick={() => runDemoScan("fridge_photo")}
-                className="min-h-[44px] rounded-xl bg-white/15 px-3 py-1 text-xs font-semibold text-white transition hover:bg-white/25"
-              >
-                {scanning ? "Scanning..." : "Demo Fridge"}
-              </button>
-              <button
-                type="button"
-                disabled={scanning}
-                onClick={() => runDemoScan("receipt")}
-                className="min-h-[44px] rounded-xl bg-white/15 px-3 py-1 text-xs font-semibold text-white transition hover:bg-white/25"
-              >
-                Demo Receipt
-              </button>
-            </div>
+          <div className="demos">
+            <span>Try a demo</span>
+            <button
+              disabled={scanning}
+              onClick={() => runDemoScan("fridge_photo")}
+            >
+              Demo Fridge
+            </button>
+            <button disabled={scanning} onClick={() => runDemoScan("receipt")}>
+              Demo Receipt
+            </button>
           </div>
         )}
-
         {scanError && (
           <p
             role="alert"
@@ -361,34 +366,51 @@ export function PantryScreen({
       {reviewItems && (
         <section
           aria-label="Review detected ingredients"
-          className="rounded-3xl border-2 border-[#1B6B4A] bg-white p-4 shadow-md"
+          className="rounded-3xl border-2 border-herb bg-surface p-4 shadow-md"
         >
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h3 className="text-base font-bold text-[#1C1917]">
+              <h3 className="text-base font-bold text-ink">
                 Review Scanned Items ({reviewItems.length})
               </h3>
-              <p className="text-xs text-[#57534E]">
-                Fix names, integer counts, or remove wrong guesses before saving.
+              <p className="text-xs text-muted">
+                Fix names, integer counts, or remove wrong guesses before
+                saving.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setReviewItems(null)}
               aria-label="Discard scan suggestions"
-              className="flex h-11 w-11 items-center justify-center rounded-xl text-[#57534E] hover:bg-stone-100"
+              className="flex h-11 w-11 items-center justify-center rounded-xl text-muted hover:bg-stone-100"
             >
               <X className="h-5 w-5" />
             </button>
           </div>
 
+          <div className="scan-chips">
+            {reviewItems.map((item, i) => (
+              <span
+                key={item.id}
+                style={{ animationDelay: `${Math.min(i, 8) * 65}ms` }}
+              >
+                {item.confidence >= 0.75 ? (
+                  <Check size={14} />
+                ) : (
+                  <ShieldAlert size={14} />
+                )}
+                {item.name}
+              </span>
+            ))}
+          </div>
           <div className="mt-3 space-y-2.5">
-            {reviewItems.map((det) => {
+            {reviewItems.map((det, index) => {
               const uncertain = det.confidence < 0.75;
               return (
                 <div
                   key={det.id}
-                  className={`rounded-2xl border p-3 ${
+                  style={{ animationDelay: `${Math.min(index, 8) * 65}ms` }}
+                  className={`detected rounded-2xl border p-3 ${
                     uncertain
                       ? "border-amber-300 bg-amber-50/70"
                       : "border-stone-200 bg-stone-50/60"
@@ -410,9 +432,9 @@ export function PantryScreen({
                         )
                       }
                       aria-label={`Ingredient name for ${det.name}`}
-                      className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-3 text-sm font-medium text-[#1C1917] focus:border-[#1B6B4A] focus:outline-none"
+                      className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-stone-300 bg-surface px-3 text-sm font-medium text-ink focus:border-herb focus:outline-none"
                     />
-                    <div className="flex items-center rounded-xl border border-stone-300 bg-white">
+                    <div className="flex items-center rounded-xl border border-stone-300 bg-surface">
                       <button
                         type="button"
                         aria-label={`Decrease quantity for ${det.name}`}
@@ -430,7 +452,7 @@ export function PantryScreen({
                               : prev,
                           )
                         }
-                        className="flex h-11 w-11 items-center justify-center text-[#1C1917]"
+                        className="flex h-11 w-11 items-center justify-center text-ink"
                       >
                         <Minus className="h-4 w-4" />
                       </button>
@@ -451,7 +473,7 @@ export function PantryScreen({
                               : prev,
                           )
                         }
-                        className="flex h-11 w-11 items-center justify-center text-[#1C1917]"
+                        className="flex h-11 w-11 items-center justify-center text-ink"
                       >
                         <Plus className="h-4 w-4" />
                       </button>
@@ -470,7 +492,7 @@ export function PantryScreen({
                     </button>
                   </div>
 
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium">
                     <span
                       className={`rounded-full px-2 py-0.5 ${
                         uncertain
@@ -499,7 +521,7 @@ export function PantryScreen({
             <button
               type="button"
               onClick={() => setReviewItems(null)}
-              className="min-h-[46px] flex-1 rounded-2xl border border-stone-300 bg-white px-4 text-sm font-semibold text-[#1C1917]"
+              className="min-h-[46px] flex-1 rounded-2xl border border-stone-300 bg-surface px-4 text-sm font-semibold text-ink"
             >
               Cancel
             </button>
@@ -507,7 +529,7 @@ export function PantryScreen({
               type="button"
               disabled={savingReview || reviewItems.length === 0}
               onClick={handleConfirmReview}
-              className="min-h-[46px] flex-[2] rounded-2xl bg-[#1B6B4A] px-4 text-sm font-semibold text-white shadow-xs disabled:opacity-50"
+              className="min-h-[46px] flex-[2] rounded-2xl bg-primary px-4 text-sm font-semibold text-white shadow-xs disabled:opacity-50"
             >
               {savingReview
                 ? "Saving..."
@@ -520,7 +542,7 @@ export function PantryScreen({
       {/* Tastes & Allergens Quick-Setup Pill Bar */}
       <section
         aria-label="Tastes and allergens setup"
-        className="rounded-3xl border border-[#EAE4DC] bg-white p-3.5 shadow-2xs"
+        className="rounded-3xl border border-line bg-surface p-3.5 shadow-2xs"
       >
         <button
           type="button"
@@ -532,23 +554,21 @@ export function PantryScreen({
             <div className="flex items-center gap-1.5">
               <ShieldAlert
                 className={`h-4 w-4 shrink-0 ${
-                  currentAllergies.length > 0
-                    ? "text-[#B91C1C]"
-                    : "text-[#1B6B4A]"
+                  currentAllergies.length > 0 ? "text-red-900" : "text-herb"
                 }`}
                 aria-hidden="true"
               />
-              <span className="text-sm font-bold text-[#1C1917]">
+              <span className="text-sm font-bold text-ink">
                 Tastes &amp; Allergens
               </span>
             </div>
-            <p className="mt-0.5 truncate text-xs text-[#57534E]">
+            <p className="mt-0.5 text-xs text-muted">
               Diet: <strong className="capitalize">{currentDiet}</strong> ·{" "}
               {currentCuisines.length} cuisines ·{" "}
               <span
                 className={
                   currentAllergies.length > 0
-                    ? "font-semibold text-[#B91C1C]"
+                    ? "font-semibold text-red-900"
                     : ""
                 }
               >
@@ -557,7 +577,7 @@ export function PantryScreen({
               </span>
             </p>
           </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-[#1C1917]">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-ink">
             {tastesOpen ? (
               <ChevronUp className="h-4 w-4" />
             ) : (
@@ -584,7 +604,7 @@ export function PantryScreen({
           <div className="mt-3 space-y-3.5 border-t border-stone-100 pt-3">
             {/* Diet */}
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#57534E]">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">
                 Diet
               </p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -597,8 +617,8 @@ export function PantryScreen({
                       onClick={() => updateTaste({ diet })}
                       className={`min-h-[44px] rounded-full px-3.5 text-xs font-semibold capitalize transition ${
                         active
-                          ? "bg-[#1B6B4A] text-white"
-                          : "bg-stone-100 text-[#1C1917] hover:bg-stone-200"
+                          ? "bg-sage text-white"
+                          : "bg-stone-100 text-ink hover:bg-stone-200"
                       }`}
                     >
                       {diet}
@@ -610,7 +630,7 @@ export function PantryScreen({
 
             {/* Cuisines */}
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#57534E]">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">
                 Favorite Cuisines
               </p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -623,8 +643,8 @@ export function PantryScreen({
                       onClick={() => toggleCuisine(cuisine)}
                       className={`min-h-[44px] rounded-full px-3.5 text-xs font-semibold capitalize transition ${
                         active
-                          ? "bg-[#1C1917] text-white"
-                          : "bg-stone-100 text-[#1C1917] hover:bg-stone-200"
+                          ? "bg-espresso text-white"
+                          : "bg-stone-100 text-ink hover:bg-stone-200"
                       }`}
                     >
                       {cuisine}
@@ -636,10 +656,10 @@ export function PantryScreen({
 
             {/* Allergens */}
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#B91C1C]">
+              <p className="text-xs font-semibold uppercase tracking-wide text-red-900">
                 Allergen Exclusions (Strict Filter)
               </p>
-              <p className="mt-0.5 text-[11px] text-[#57534E]">
+              <p className="mt-0.5 text-xs text-muted">
                 Excluded recipes never surface in Tonight&apos;s Picks. Always
                 verify product labels independently.
               </p>
@@ -682,7 +702,7 @@ export function PantryScreen({
                   onChange={(e) => setCustomAllergen(e.target.value)}
                   placeholder="Add specific ingredient to avoid..."
                   aria-label="Custom allergen or ingredient to exclude"
-                  className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-stone-300 bg-stone-50 px-3 text-sm text-[#1C1917] placeholder:text-stone-400 focus:border-[#B91C1C] focus:bg-white focus:outline-none"
+                  className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-stone-300 bg-stone-50 px-3 text-sm text-ink placeholder:text-stone-400 focus:border-[#B91C1C] focus:bg-surface focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -699,7 +719,7 @@ export function PantryScreen({
       {/* Manual Quick-Add Bar */}
       <section
         aria-label="Quick add pantry ingredient"
-        className="rounded-3xl border border-[#EAE4DC] bg-white p-3.5 shadow-2xs"
+        className="rounded-3xl border border-line bg-surface p-3.5 shadow-2xs"
       >
         <form onSubmit={handleQuickAdd} className="space-y-2.5">
           <div className="flex gap-2">
@@ -712,15 +732,15 @@ export function PantryScreen({
                   setQuickCategory(inferPantryCategory(e.target.value));
                 }
               }}
-              placeholder="Quick add (e.g., spinach, pasta, lime)..."
+              placeholder="Add an ingredient"
               aria-label="Add pantry ingredient"
-              className="min-h-[46px] min-w-0 flex-1 rounded-2xl border border-stone-300 bg-[#FAF8F5] px-3.5 text-sm text-[#1C1917] placeholder:text-stone-400 focus:border-[#1B6B4A] focus:bg-white focus:outline-none"
+              className="min-h-[46px] min-w-0 flex-1 rounded-2xl border border-stone-300 bg-paper px-3.5 text-sm text-ink placeholder:text-stone-400 focus:border-herb focus:bg-surface focus:outline-none"
             />
             <button
               type="submit"
               disabled={!quickName.trim()}
               aria-label="Add ingredient to pantry"
-              className="flex min-h-[46px] min-w-[46px] shrink-0 items-center justify-center gap-1 rounded-2xl bg-[#1B6B4A] px-4 text-sm font-semibold text-white shadow-xs transition active:scale-[0.98] disabled:opacity-40"
+              className="flex min-h-[46px] min-w-[46px] shrink-0 items-center justify-center gap-1 rounded-2xl bg-primary px-4 text-sm font-semibold text-white shadow-xs transition active:scale-[0.98] disabled:opacity-40"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span>Add</span>
@@ -729,13 +749,13 @@ export function PantryScreen({
 
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-medium text-[#57534E]">Qty</span>
-              <div className="flex items-center rounded-xl border border-stone-200 bg-[#FAF8F5]">
+              <span className="text-xs font-medium text-muted">Qty</span>
+              <div className="flex items-center rounded-xl border border-stone-200 bg-paper">
                 <button
                   type="button"
                   aria-label="Decrease quick-add quantity"
                   onClick={() => setQuickQty((q) => Math.max(1, q - 1))}
-                  className="flex h-11 w-11 items-center justify-center text-[#1C1917]"
+                  className="flex h-11 w-11 items-center justify-center text-ink"
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
@@ -746,7 +766,7 @@ export function PantryScreen({
                   type="button"
                   aria-label="Increase quick-add quantity"
                   onClick={() => setQuickQty((q) => q + 1)}
-                  className="flex h-11 w-11 items-center justify-center text-[#1C1917]"
+                  className="flex h-11 w-11 items-center justify-center text-ink"
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
@@ -759,7 +779,7 @@ export function PantryScreen({
                 setQuickCategory(e.target.value as PantryCategory)
               }
               aria-label="Ingredient category"
-              className="min-h-[44px] rounded-xl border border-stone-200 bg-[#FAF8F5] px-2.5 text-xs font-semibold text-[#1C1917]"
+              className="min-h-[44px] rounded-xl border border-stone-200 bg-paper px-2.5 text-xs font-semibold text-ink"
             >
               <option value="produce">Produce</option>
               <option value="protein">Protein</option>
@@ -773,9 +793,9 @@ export function PantryScreen({
 
       {/* Category Filter Chips */}
       <div
-        role="tablist"
+        role="group"
         aria-label="Filter pantry by category"
-        className="no-scrollbar flex gap-2 overflow-x-auto py-0.5"
+        className="grid grid-cols-3 gap-1.5"
       >
         {CATEGORY_META.map((cat) => {
           const count =
@@ -787,13 +807,13 @@ export function PantryScreen({
             <button
               key={cat.id}
               type="button"
-              role="tab"
-              aria-selected={active}
+
+              aria-pressed={active}
               onClick={() => setSelectedCategory(cat.id)}
-              className={`min-h-[44px] shrink-0 rounded-full px-3.5 text-xs font-semibold transition ${
+              className={`min-h-[44px] rounded-full px-1 text-xs font-semibold transition ${
                 active
-                  ? "bg-[#1C1917] text-white"
-                  : "border border-[#EAE4DC] bg-white text-[#57534E] hover:bg-stone-50"
+                  ? "bg-espresso text-white"
+                  : "border border-line bg-surface text-muted hover:bg-stone-50"
               }`}
             >
               {cat.label} ({count})
@@ -805,13 +825,14 @@ export function PantryScreen({
       {/* Pantry Items List */}
       <section aria-label="Your pantry items" className="space-y-2">
         {filteredPantry.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-stone-300 bg-white/80 p-6 text-center">
-            <p className="text-sm font-semibold text-[#1C1917]">
+          <div className="rounded-3xl border border-dashed border-stone-300 bg-surface/80 p-6 text-center">
+            <p className="text-sm font-semibold text-ink">
+              {pantry.length === 0 && <MarketBag empty />}
               {pantry.length === 0
                 ? "Your pantry is empty"
                 : "No items in this category"}
             </p>
-            <p className="mt-1 text-xs text-[#57534E]">
+            <p className="mt-1 text-xs text-muted">
               Snap a fridge photo, scan a receipt, or quick-add ingredients
               above.
             </p>
@@ -819,7 +840,7 @@ export function PantryScreen({
               <button
                 type="button"
                 onClick={onSeedSamplePantry}
-                className="mt-3.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-2xl bg-[#1B6B4A] px-4 text-xs font-semibold text-white"
+                className="mt-3.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-2xl bg-primary px-4 text-xs font-semibold text-white"
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
                 <span>Load Sample Pantry</span>
@@ -835,7 +856,7 @@ export function PantryScreen({
             return (
               <div
                 key={item.id}
-                className="flex items-center justify-between gap-2 rounded-2xl border border-[#EAE4DC] bg-white px-3 py-2 shadow-2xs"
+                className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-2 py-2 shadow-2xs"
               >
                 <div className="flex min-w-0 flex-1 items-center gap-2.5">
                   <span
@@ -849,7 +870,7 @@ export function PantryScreen({
                         value={editingName}
                         onChange={(e) => setEditingName(e.target.value)}
                         aria-label="Edit ingredient name"
-                        className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#1B6B4A] px-2.5 text-sm font-medium text-[#1C1917] focus:outline-none"
+                        className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-herb px-2.5 text-sm font-medium text-ink focus:outline-none"
                       />
                       <button
                         type="button"
@@ -860,7 +881,7 @@ export function PantryScreen({
                           }
                           setEditingId(null);
                         }}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1B6B4A] text-white"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sage text-white"
                       >
                         <Check className="h-4 w-4" />
                       </button>
@@ -874,7 +895,7 @@ export function PantryScreen({
                       }}
                       className="group flex min-h-[44px] min-w-0 flex-1 items-center gap-1.5 text-left"
                     >
-                      <span className="truncate text-sm font-semibold capitalize text-[#1C1917]">
+                      <span className="text-sm font-semibold capitalize text-ink">
                         {item.ingredient}
                       </span>
                       <Edit3
@@ -887,7 +908,7 @@ export function PantryScreen({
 
                 {!isEditing && (
                   <div className="flex shrink-0 items-center gap-1">
-                    <div className="flex items-center rounded-xl border border-stone-200 bg-[#FAF8F5]">
+                    <div className="flex items-center rounded-xl border border-stone-200 bg-paper">
                       <button
                         type="button"
                         aria-label={`Decrease ${item.ingredient} quantity`}
@@ -896,11 +917,11 @@ export function PantryScreen({
                             ? onRemoveItem(item.id)
                             : onEditItem(item.id, item.ingredient, qty - 1)
                         }
-                        className="flex h-11 w-11 items-center justify-center text-[#1C1917]"
+                        className="flex h-11 w-11 items-center justify-center text-ink"
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </button>
-                      <span className="w-6 text-center text-sm font-bold text-[#1C1917]">
+                      <span className="w-6 text-center text-sm font-bold text-ink">
                         {qty}
                       </span>
                       <button
@@ -909,7 +930,7 @@ export function PantryScreen({
                         onClick={() =>
                           onEditItem(item.id, item.ingredient, qty + 1)
                         }
-                        className="flex h-11 w-11 items-center justify-center text-[#1C1917]"
+                        className="flex h-11 w-11 items-center justify-center text-ink"
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>
@@ -934,7 +955,7 @@ export function PantryScreen({
         <button
           type="button"
           onClick={onGoToPicks}
-          className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1C1917] px-4 text-sm font-semibold text-white shadow-sm transition active:scale-[0.99]"
+          className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl bg-espresso px-4 text-sm font-semibold text-white shadow-sm transition active:scale-[0.99]"
         >
           <Sparkles className="h-4 w-4 text-amber-300" aria-hidden="true" />
           <span>See Tonight&apos;s 3 Picks</span>

@@ -1,4 +1,4 @@
-import { Settings, UtensilsCrossed } from "lucide-react";
+import { Settings } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   MobileError,
@@ -54,8 +54,8 @@ export function App() {
       resolveDataAdapter({
         VITE_WFD_DATA_MODE: import.meta.env.VITE_WFD_DATA_MODE,
         VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
-        VITE_SUPABASE_PUBLISHABLE_KEY:
-          import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+        VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env
+          .VITE_SUPABASE_PUBLISHABLE_KEY,
         VITE_PRIVACY_POLICY_URL: import.meta.env.VITE_PRIVACY_POLICY_URL,
         VITE_DATA_DELETION_URL: import.meta.env.VITE_DATA_DELETION_URL,
       }),
@@ -171,6 +171,10 @@ export function App() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [activeTab]);
 
   // --- Screen 1: Pantry & Tastes ---
 
@@ -464,19 +468,14 @@ export function App() {
   ).length;
 
   return (
-    <div className="min-h-[100dvh] w-full bg-[#EFEAE2] sm:py-4">
-      <div className="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col overflow-x-clip bg-[#FAF8F5] shadow-[0_0_0_1px_rgba(28,25,23,0.06),0_20px_50px_rgba(28,25,23,0.08)] sm:min-h-[calc(100dvh-2rem)] sm:rounded-[32px]">
-        {/* Sticky Top App Bar */}
-        <header className="safe-top sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-[#EAE4DC] bg-[#FAF8F5]/95 px-4 pb-3 backdrop-blur-md">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[#1B6B4A] text-white shadow-xs">
-              <UtensilsCrossed className="h-4 w-4" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="truncate text-base font-extrabold tracking-tight text-[#1C1917]">
-                What&apos;s For Dinner
-              </h1>
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#57534E]">
+    <div className="shell">
+      <div className="phone">
+        <header className="safe-top sticky top-0 z-30 flex items-center justify-between px-5 pb-3">
+          <div className="flex items-center gap-2.5">
+            <img src="/icon.svg" width="40" height="40" alt="" />
+            <div>
+              <h1>What's For Dinner</h1>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
                     adapter.mode === "live" ? "bg-emerald-600" : "bg-amber-600"
@@ -484,7 +483,7 @@ export function App() {
                 />
                 {adapter.mode === "live"
                   ? "Live Supabase"
-                  : "Offline Prototype"}
+                  : "Offline prototype"}
               </span>
             </div>
           </div>
@@ -493,14 +492,14 @@ export function App() {
             type="button"
             onClick={() => setSettingsOpen(true)}
             aria-label="Open settings and privacy"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#EAE4DC] bg-white text-[#1C1917] shadow-2xs transition hover:bg-stone-50"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-line bg-surface text-ink shadow-2xs transition hover:bg-stone-50"
           >
             <Settings className="h-5 w-5" aria-hidden="true" />
           </button>
         </header>
 
         {/* Active Screen Content */}
-        <main className="flex-1 px-4 pt-4">
+        <main className="flex-1 px-4 pt-3">
           {activeTab === "pantry" && (
             <PantryScreen
               pantry={pantry}
@@ -577,9 +576,9 @@ export function App() {
           <div
             role="status"
             aria-live="polite"
-            className="sticky bottom-[76px] z-40 mx-4 mb-2 flex items-center justify-between gap-2 rounded-2xl bg-[#1C1917] px-3.5 py-2.5 text-xs font-semibold text-white shadow-lg"
+            className="toast fixed z-40 mx-4 mb-2 flex items-center justify-between gap-2 rounded-2xl bg-espresso px-3.5 py-2.5 text-xs font-semibold text-white shadow-lg"
           >
-            <span className="truncate">{toast.message}</span>
+            <span>{toast.message}</span>
             {toast.undoLabel && toast.onUndo && (
               <button
                 type="button"
@@ -587,7 +586,7 @@ export function App() {
                   toast.onUndo?.();
                   setToast(null);
                 }}
-                className="min-h-[44px] shrink-0 rounded-xl bg-emerald-500 px-3.5 text-xs font-bold text-stone-950"
+                className="min-h-[44px] shrink-0 rounded-xl bg-amber-100 px-3.5 text-xs font-bold text-stone-950"
               >
                 {toast.undoLabel}
               </button>

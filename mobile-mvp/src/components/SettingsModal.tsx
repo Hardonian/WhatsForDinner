@@ -61,11 +61,11 @@ export function SettingsModal({
       aria-labelledby="settings-privacy-title"
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center sm:p-4"
     >
-      <div className="max-h-[90dvh] w-full max-w-[430px] overflow-y-auto rounded-t-3xl bg-[#FAF8F5] p-5 shadow-2xl sm:rounded-3xl">
+      <div className="max-h-[90dvh] w-full max-w-[430px] overflow-y-auto rounded-t-3xl bg-paper p-5 shadow-2xl sm:rounded-3xl">
         <div className="flex items-center justify-between gap-2">
           <h2
             id="settings-privacy-title"
-            className="text-lg font-bold text-[#1C1917]"
+            className="text-lg font-bold text-ink"
           >
             Settings &amp; Privacy
           </h2>
@@ -76,7 +76,7 @@ export function SettingsModal({
               onClose();
             }}
             aria-label="Close settings and privacy"
-            className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-[#1C1917] ring-1 ring-stone-200"
+            className="flex h-11 w-11 items-center justify-center rounded-xl bg-surface text-ink ring-1 ring-stone-200"
           >
             <X className="h-5 w-5" />
           </button>
@@ -84,74 +84,70 @@ export function SettingsModal({
 
         <div className="mt-4 space-y-3.5">
           {/* Data Mode Indicator */}
-          <section className="rounded-2xl border border-[#EAE4DC] bg-white p-3.5">
+          <section className="rounded-2xl border border-line bg-surface p-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Database
-                  className="h-4 w-4 text-[#1B6B4A]"
-                  aria-hidden="true"
-                />
-                <span className="text-sm font-bold text-[#1C1917]">
-                  Data Mode
-                </span>
+                <Database className="h-4 w-4 text-herb" aria-hidden="true" />
+                <span className="text-sm font-bold text-ink">Data Mode</span>
               </div>
               <span
                 className={`rounded-full px-2.5 py-1 text-xs font-bold ${
                   dataMode === "live"
                     ? "bg-emerald-100 text-emerald-900"
-                    : "bg-stone-100 text-[#1C1917]"
+                    : "bg-stone-100 text-ink"
                 }`}
               >
                 {dataMode === "live" ? "Live Supabase" : "Offline Prototype"}
               </span>
             </div>
-            <p className="mt-1.5 text-xs text-[#57534E]">{endpointLabel}</p>
+            <p className="mt-1.5 text-xs text-muted">{endpointLabel}</p>
             {fallbackReason && (
-              <p className="mt-1.5 rounded-xl bg-amber-50 p-2 text-[11px] font-medium text-amber-900">
+              <p className="mt-1.5 rounded-xl bg-amber-50 p-2 text-xs font-medium text-amber-900">
                 {fallbackReason}
               </p>
             )}
-            <p className="mt-2 text-[11px] leading-relaxed text-[#57534E]">
+            <p className="mt-2 text-xs leading-relaxed text-muted">
               Switch between offline mock data and live Supabase Edge Functions
-              via <code className="rounded bg-stone-100 px-1">VITE_WFD_DATA_MODE</code>.
-              Only public Supabase URL &amp; publishable keys are ever allowed in
-              client builds.
+              via{" "}
+              <code className="rounded bg-stone-100 px-1">
+                VITE_WFD_DATA_MODE
+              </code>
+              . Only public Supabase URL &amp; publishable keys are ever allowed
+              in client builds.
             </p>
           </section>
 
           {/* Privacy Policy & Camera Explanation */}
-          <section className="rounded-2xl border border-[#EAE4DC] bg-white p-3.5 space-y-2.5">
+          <section className="rounded-2xl border border-line bg-surface p-3.5 space-y-2.5">
             <div className="flex items-center gap-2">
-              <ShieldCheck
-                className="h-4 w-4 text-[#1B6B4A]"
-                aria-hidden="true"
-              />
-              <h3 className="text-sm font-bold text-[#1C1917]">
+              <ShieldCheck className="h-4 w-4 text-herb" aria-hidden="true" />
+              <h3 className="text-sm font-bold text-ink">
                 Privacy &amp; Data Safety
               </h3>
             </div>
-            <ul className="space-y-2 text-xs leading-relaxed text-[#57534E]">
+            <ul className="space-y-2 text-xs leading-relaxed text-muted">
               <li className="flex items-start gap-2">
                 <Camera
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1B6B4A]"
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-herb"
                   aria-hidden="true"
                 />
                 <span>
-                  <strong className="text-[#1C1917]">Camera &amp; Photos:</strong>{" "}
+                  <strong className="text-ink">Camera &amp; Photos:</strong>{" "}
                   Requested only when you tap Snap Fridge or Scan Receipt. Used
                   strictly to suggest pantry ingredients; raw images are never
                   stored on device or logged.
                 </span>
               </li>
               <li>
-                <strong className="text-[#1C1917]">
+                <strong className="text-ink">
                   Dietary &amp; Allergen Privacy:
                 </strong>{" "}
                 Allergy flags, diets, and scan photos never enter analytics or
-                telemetry logs ({telemetryCount} anonymous local UI events stored).
+                telemetry logs ({telemetryCount} anonymous local UI events
+                stored).
               </li>
               <li>
-                <strong className="text-[#1C1917]">Sharing:</strong> Exporting a
+                <strong className="text-ink">Sharing:</strong> Exporting a
                 shopping list shares plain-text grocery items only—never your
                 profile or dietary preferences.
               </li>
@@ -162,7 +158,7 @@ export function SettingsModal({
                 href={privacyPolicyUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 text-xs font-semibold text-[#1C1917]"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-stone-200 bg-paper px-3 text-xs font-semibold text-ink"
               >
                 <span>Privacy Policy</span>
                 <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -171,7 +167,7 @@ export function SettingsModal({
                 href={dataDeletionUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 text-xs font-semibold text-[#1C1917]"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-stone-200 bg-paper px-3 text-xs font-semibold text-ink"
               >
                 <span>Web Deletion Request</span>
                 <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -180,13 +176,13 @@ export function SettingsModal({
           </section>
 
           {/* Local Preference Weights */}
-          <section className="rounded-2xl border border-[#EAE4DC] bg-white p-3.5">
+          <section className="rounded-2xl border border-line bg-surface p-3.5">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-bold text-[#1C1917]">
+                <h3 className="text-sm font-bold text-ink">
                   Local Taste Learning
                 </h3>
-                <p className="mt-0.5 text-xs text-[#57534E]">
+                <p className="mt-0.5 text-xs text-muted">
                   {localLearning.feedbackCount} swaps/passes stored on device
                   only. Never overrides allergen exclusions.
                 </p>
@@ -195,7 +191,7 @@ export function SettingsModal({
                 type="button"
                 disabled={localLearning.feedbackCount === 0}
                 onClick={onResetLearning}
-                className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 text-xs font-semibold text-[#1C1917] disabled:opacity-40"
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl border border-stone-200 bg-paper px-3 text-xs font-semibold text-ink disabled:opacity-40"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Reset</span>
@@ -207,7 +203,7 @@ export function SettingsModal({
           <section className="rounded-2xl border border-red-200 bg-red-50/70 p-3.5">
             <div className="flex items-start gap-2">
               <AlertTriangle
-                className="mt-0.5 h-4 w-4 shrink-0 text-[#B91C1C]"
+                className="mt-0.5 h-4 w-4 shrink-0 text-red-900"
                 aria-hidden="true"
               />
               <div>
@@ -232,7 +228,7 @@ export function SettingsModal({
                 <span>Delete All My Data</span>
               </button>
             ) : (
-              <div className="mt-3 space-y-2 rounded-2xl bg-white p-3 ring-1 ring-red-200">
+              <div className="mt-3 space-y-2 rounded-2xl bg-surface p-3 ring-1 ring-red-200">
                 <p className="text-xs font-bold text-red-950">
                   Confirm permanent wipe? This cannot be undone.
                 </p>
@@ -240,7 +236,7 @@ export function SettingsModal({
                   <button
                     type="button"
                     onClick={() => setConfirmingDelete(false)}
-                    className="min-h-[44px] flex-1 rounded-xl border border-stone-300 bg-white text-xs font-semibold text-[#1C1917]"
+                    className="min-h-[44px] flex-1 rounded-xl border border-stone-300 bg-surface text-xs font-semibold text-ink"
                   >
                     Cancel
                   </button>

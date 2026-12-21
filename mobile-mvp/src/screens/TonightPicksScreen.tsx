@@ -1,3 +1,5 @@
+import { Dish } from "../components/FoodArt";
+import { useRef } from "react";
 import {
   AlertTriangle,
   ChefHat,
@@ -49,26 +51,27 @@ export function TonightPicksScreen({
   onResetFeedback,
   onEditPantry,
 }: TonightPicksScreenProps) {
+  const start = useRef<{ x: number; y: number } | null>(null);
   const allergies = profile?.allergies ?? [];
   const diet = profile?.diet ?? "none";
 
   return (
     <div className="animate-screen-in space-y-4 pb-6">
       {/* Header & Cook Time Segmented Control */}
-      <section className="rounded-3xl border border-[#EAE4DC] bg-white p-4 shadow-2xs">
+      <section className="picks-heading">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#1B6B4A]">
-              Ranked For Your Pantry
+            <p className="text-xs font-semibold uppercase tracking-wider text-herb">
+              3 picks for your pantry
             </p>
-            <h2 className="mt-0.5 text-xl font-bold text-[#1C1917]">
-              Tonight&apos;s 3 Picks
+            <h2 className="mt-0.5 text-xl font-bold text-ink">
+              Tonight’s Dinner
             </h2>
           </div>
           <button
             type="button"
             onClick={onEditPantry}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 text-xs font-semibold text-[#1C1917]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-stone-200 bg-paper px-3 text-xs font-semibold text-ink"
           >
             <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Tastes</span>
@@ -78,8 +81,14 @@ export function TonightPicksScreen({
         <div
           role="group"
           aria-label="Maximum cook time filter"
-          className="mt-3 grid grid-cols-3 gap-1.5 rounded-2xl bg-[#F3EFE9] p-1"
+          className="filters"
         >
+          <span
+            className="slider"
+            style={{
+              transform: `translateX(${TIME_OPTIONS.findIndex((o) => o.value === cookTimeFilter) * 100}%)`,
+            }}
+          />
           {TIME_OPTIONS.map((opt) => {
             const active = cookTimeFilter === opt.value;
             return (
@@ -88,11 +97,7 @@ export function TonightPicksScreen({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onChangeCookTime(opt.value)}
-                className={`min-h-[44px] rounded-xl text-xs font-bold transition ${
-                  active
-                    ? "bg-[#1B6B4A] text-white shadow-xs"
-                    : "text-[#57534E] hover:text-[#1C1917]"
-                }`}
+                className="relative"
               >
                 {opt.label}
               </button>
@@ -101,7 +106,7 @@ export function TonightPicksScreen({
         </div>
 
         {/* Active safety & local learning summary */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E]">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
           <div className="flex flex-wrap items-center gap-1.5">
             {diet !== "none" && (
               <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-semibold capitalize text-emerald-900 ring-1 ring-emerald-200">
@@ -114,7 +119,7 @@ export function TonightPicksScreen({
                 Excluding: {allergies.join(", ")}
               </span>
             ) : (
-              <span className="text-xs text-[#57534E]">
+              <span className="text-xs text-muted">
                 No allergen exclusions set
               </span>
             )}
@@ -124,7 +129,7 @@ export function TonightPicksScreen({
             <button
               type="button"
               onClick={onResetFeedback}
-              className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-stone-100 px-3 text-[11px] font-semibold text-[#1C1917] hover:bg-stone-200"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-stone-100 px-3 text-xs font-semibold text-ink hover:bg-stone-200"
             >
               <RotateCcw className="h-3 w-3" aria-hidden="true" />
               <span>Reset swaps ({localLearning.feedbackCount})</span>
@@ -139,7 +144,7 @@ export function TonightPicksScreen({
           {[1, 2, 3].map((slot) => (
             <div
               key={slot}
-              className="h-44 animate-pulse rounded-3xl border border-[#EAE4DC] bg-white p-4"
+              className="h-44 animate-pulse rounded-3xl border border-line bg-surface p-4"
             />
           ))}
         </div>
@@ -152,10 +157,10 @@ export function TonightPicksScreen({
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-200/80 text-amber-900">
             <AlertTriangle className="h-6 w-6" aria-hidden="true" />
           </div>
-          <h3 className="mt-3 text-base font-bold text-[#1C1917]">
+          <h3 className="mt-3 text-base font-bold text-ink">
             Not enough safe matches right now
           </h3>
-          <p className="mt-1.5 text-xs leading-relaxed text-[#57534E]">
+          <p className="mt-1.5 text-xs leading-relaxed text-muted">
             We need 3 eligible recipes that strictly match your cook-time limit,
             diet, and allergen exclusions. Unrecognized custom allergen terms
             also fail closed for safety.
@@ -165,7 +170,7 @@ export function TonightPicksScreen({
               <button
                 type="button"
                 onClick={() => onChangeCookTime(null)}
-                className="min-h-[46px] w-full rounded-2xl bg-[#1B6B4A] px-4 text-sm font-semibold text-white"
+                className="min-h-[46px] w-full rounded-2xl bg-primary px-4 text-sm font-semibold text-white"
               >
                 Show Any Cook Time
               </button>
@@ -174,7 +179,7 @@ export function TonightPicksScreen({
               <button
                 type="button"
                 onClick={onResetFeedback}
-                className="min-h-[46px] w-full rounded-2xl border border-stone-300 bg-white px-4 text-sm font-semibold text-[#1C1917]"
+                className="min-h-[46px] w-full rounded-2xl border border-stone-300 bg-surface px-4 text-sm font-semibold text-ink"
               >
                 Restore Swapped &amp; Dismissed Picks
               </button>
@@ -182,7 +187,7 @@ export function TonightPicksScreen({
             <button
               type="button"
               onClick={onEditPantry}
-              className="min-h-[46px] w-full rounded-2xl border border-stone-300 bg-white px-4 text-sm font-semibold text-[#1C1917]"
+              className="min-h-[46px] w-full rounded-2xl border border-stone-300 bg-surface px-4 text-sm font-semibold text-ink"
             >
               Edit Pantry &amp; Allergens
             </button>
@@ -201,48 +206,69 @@ export function TonightPicksScreen({
                 : 0;
 
             return (
-              <article
-                key={pick.id}
-                className="rounded-3xl border border-[#EAE4DC] bg-white p-4 shadow-xs transition"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                        index === 0
-                          ? "bg-[#1B6B4A] text-white"
-                          : "bg-stone-100 text-[#57534E]"
-                      }`}
-                    >
-                      {index === 0 ? "#1 Best Match" : `Pick #${index + 1}`}
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-semibold text-[#1C1917]">
-                      <Clock className="h-3 w-3" aria-hidden="true" />
+              <article key={pick.id} className="pick animate-screen-in">
+                <div
+                  className="plating"
+                  onPointerDown={(e) => {
+                    if (!e.isPrimary) return;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    start.current = { x: e.clientX, y: e.clientY };
+                  }}
+                  onPointerMove={(e) => {
+                    if (!start.current || !e.isPrimary) return;
+                    const dx = e.clientX - start.current.x;
+                    e.currentTarget.style.transform = `translateX(${Math.max(-42, Math.min(42, dx * 0.35))}px)`;
+                  }}
+                  onLostPointerCapture={(e) => {
+                    if (e.isPrimary) {
+                      start.current = null;
+                      e.currentTarget.style.transform = "";
+                    }
+                  }}
+                  onPointerUp={(e) => {
+                    if (!start.current || !e.isPrimary) return;
+                    const dx = e.clientX - start.current.x;
+                    if (
+                      Math.abs(dx) > 85 &&
+                      Math.abs(e.clientY - start.current.y) < 45
+                    ) {
+                      if (dx > 0) onSwapPick(pick);
+                      else onDismissPick(pick);
+                    }
+                  }}
+                >
+                  <Dish title={pick.title} />
+                  <span className="rank">
+                    {index === 0 ? "✦ Best match" : `Pick #${index + 1}`}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 justify-between">
+                  <div>
+                    <span className="time">
+                      <Clock size={14} />
                       {pick.cook_time_minutes} min
                     </span>
+                    <h3>{pick.title}</h3>
                   </div>
-                  <span className="text-xs font-bold text-[#1B6B4A]">
-                    {matchPercent}% pantry fit
-                  </span>
+                  <div className="match">
+                    <svg viewBox="0 0 64 64" aria-hidden="true">
+                      <circle cx="32" cy="32" r="29" />
+                      <circle
+                        cx="32"
+                        cy="32"
+                        r="29"
+                        pathLength="100"
+                        strokeDasharray={`${matchPercent} 100`}
+                      />
+                    </svg>
+                    <b>
+                      {matchedCount}/{totalIngredients}
+                    </b>{" "}
+                    on hand
+                  </div>
                 </div>
-
-                <h3 className="mt-2 text-lg font-bold leading-snug text-[#1C1917]">
-                  {pick.title}
-                </h3>
-
-                {/* Pantry Coverage Bar */}
-                <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-stone-100">
-                  <div
-                    className="h-full rounded-full bg-[#1B6B4A] transition-all duration-300"
-                    style={{ width: `${Math.max(8, matchPercent)}%` }}
-                  />
-                </div>
-
                 {/* Matched vs Missing Badges */}
                 <div className="mt-3 flex flex-wrap gap-1.5">
-                  <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-900 ring-1 ring-emerald-200">
-                    ✓ {matchedCount} in pantry
-                  </span>
                   <span
                     className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${
                       missingCount === 0
@@ -257,7 +283,7 @@ export function TonightPicksScreen({
                   {pick.dietary_flags.slice(0, 2).map((flag) => (
                     <span
                       key={flag}
-                      className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium capitalize text-[#57534E]"
+                      className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium capitalize text-muted"
                     >
                       {flag}
                     </span>
@@ -269,7 +295,7 @@ export function TonightPicksScreen({
                   {pick.matched_ingredients.map((ing) => (
                     <span
                       key={`m-${ing}`}
-                      className="rounded-lg bg-emerald-50/70 px-2 py-0.5 text-[11px] font-medium capitalize text-emerald-900"
+                      className="rounded-lg bg-emerald-50/70 px-2 py-0.5 text-xs font-medium capitalize text-emerald-900"
                     >
                       {ing}
                     </span>
@@ -277,7 +303,7 @@ export function TonightPicksScreen({
                   {pick.missing_items.map((item) => (
                     <span
                       key={`x-${item.title}`}
-                      className="rounded-lg border border-dashed border-amber-300 bg-amber-50/50 px-2 py-0.5 text-[11px] font-medium capitalize text-amber-900"
+                      className="rounded-lg border border-dashed border-amber-300 bg-amber-50/50 px-2 py-0.5 text-xs font-medium capitalize text-amber-900"
                     >
                       need {item.title}
                     </span>
@@ -285,17 +311,17 @@ export function TonightPicksScreen({
                 </div>
 
                 {pick.allergen_flags.length > 0 && (
-                  <p className="mt-2 text-[11px] font-medium text-[#57534E]">
+                  <p className="mt-2 text-xs font-medium text-muted">
                     Contains: {pick.allergen_flags.join(", ")} (verify labels)
                   </p>
                 )}
 
                 {/* Card Actions */}
-                <div className="mt-3.5 flex items-center gap-2">
+                <div className="actions mt-3.5 flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => onSelectPick(pick)}
-                    className="flex min-h-[46px] flex-[2] items-center justify-center gap-1.5 rounded-2xl bg-[#1B6B4A] px-3 text-sm font-semibold text-white shadow-xs transition active:scale-[0.98]"
+                    className="flex min-h-[46px] flex-[2] items-center justify-center gap-1.5 rounded-2xl bg-primary px-3 text-sm font-semibold text-white shadow-xs transition active:scale-[0.98]"
                   >
                     <ChefHat className="h-4 w-4" aria-hidden="true" />
                     <span>Cook This</span>
@@ -304,7 +330,7 @@ export function TonightPicksScreen({
                     type="button"
                     onClick={() => onSwapPick(pick)}
                     aria-label={`Swap ${pick.title}`}
-                    className="flex min-h-[46px] flex-1 items-center justify-center gap-1 rounded-2xl border border-stone-200 bg-[#FAF8F5] px-2.5 text-xs font-semibold text-[#1C1917] transition hover:bg-stone-100"
+                    className="flex min-h-[46px] flex-1 items-center justify-center gap-1 rounded-2xl border border-stone-200 bg-paper px-2.5 text-xs font-semibold text-ink transition hover:bg-stone-100"
                   >
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Swap</span>
@@ -313,10 +339,10 @@ export function TonightPicksScreen({
                     type="button"
                     onClick={() => onDismissPick(pick)}
                     aria-label={`Not tonight for ${pick.title}`}
-                    className="flex min-h-[46px] min-w-[46px] items-center justify-center gap-1 rounded-2xl border border-stone-200 bg-white px-3 text-xs font-semibold text-[#57534E] transition hover:bg-stone-100 hover:text-[#1C1917]"
+                    className="flex min-h-[46px] min-w-[46px] items-center justify-center gap-1 rounded-2xl border border-stone-200 bg-surface px-3 text-xs font-semibold text-muted transition hover:bg-stone-100 hover:text-ink"
                   >
                     <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span className="sr-only sm:not-sr-only">Pass</span>
+                    <span>Not tonight</span>
                   </button>
                 </div>
               </article>

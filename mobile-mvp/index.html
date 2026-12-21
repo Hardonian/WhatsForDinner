@@ -6,7 +6,16 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#1B6B4A" />
+    <meta
+      name="theme-color"
+      media="(prefers-color-scheme: light)"
+      content="#FAF7F2"
+    />
+    <meta
+      name="theme-color"
+      media="(prefers-color-scheme: dark)"
+      content="#161412"
+    />
     <meta
       name="description"
       content="Snap your pantry, get 3 tailored dinner picks in under a minute, cook step-by-step, and share your missing-item shopping list."
@@ -18,8 +27,43 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>What's For Dinner</title>
   </head>
-  <body class="bg-[#F3EFE9] text-[#1C1917] antialiased selection:bg-[#D1FAE5] selection:text-[#064E3B]">
-    <div id="root"></div>
+  <body class="antialiased">
+    <style>
+      .splash {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        background: #faf7f2;
+      }
+      .splash::after {
+        content: "";
+        height: 4px;
+        border-radius: 4px;
+        margin-top: 16px;
+        background: linear-gradient(90deg, #d94f30, #ffdfaa, #d94f30) 0/200%;
+      }
+      @media (prefers-color-scheme: dark) {
+        .splash {
+          background: #161412;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .splash::after {
+          animation: heat 1s linear infinite;
+        }
+      }
+      @keyframes heat {
+        to {
+          background-position: 200%;
+        }
+      }
+    </style>
+    <div id="root">
+      <div class="splash" role="status">
+        <img src="/icon.svg" width="78" alt="Loading What's For Dinner" />
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,9 +1,4 @@
-import {
-  ChefHat,
-  Refrigerator,
-  ShoppingBasket,
-  Sparkles,
-} from "lucide-react";
+import { ChefHat, Refrigerator, ShoppingBasket, Sparkles } from "lucide-react";
 
 export type AppTab = "pantry" | "picks" | "cook" | "list";
 
@@ -38,7 +33,6 @@ export function BottomNav({
       id: "picks",
       label: "Tonight",
       icon: Sparkles,
-      badge: 3,
     },
     {
       id: "cook",
@@ -55,11 +49,14 @@ export function BottomNav({
   ];
 
   return (
-    <nav
-      aria-label="Primary navigation"
-      className="safe-bottom sticky bottom-0 z-30 border-t border-[#EAE4DC] bg-white/95 px-2 pt-1.5 backdrop-blur-md"
-    >
-      <div className="grid grid-cols-4 gap-1">
+    <nav aria-label="Primary navigation" className="dock">
+      <div className="relative grid grid-cols-4">
+        <span
+          className="slider"
+          style={{
+            transform: `translateX(${items.findIndex((item) => item.id === activeTab) * 100}%)`,
+          }}
+        />
         {items.map(({ id, label, icon: Icon, badge }) => {
           const active = activeTab === id;
           return (
@@ -68,10 +65,10 @@ export function BottomNav({
               type="button"
               onClick={() => onSelectTab(id)}
               aria-current={active ? "page" : undefined}
-              className={`relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 text-[11px] font-bold transition ${
+              className={`relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 text-xs font-bold transition ${
                 active
-                  ? "bg-emerald-50 text-[#1B6B4A]"
-                  : "text-[#57534E] hover:bg-stone-50 hover:text-[#1C1917]"
+                  ? "text-brand"
+                  : "text-muted hover:bg-stone-50 hover:text-ink"
               }`}
             >
               <span className="relative">
@@ -81,9 +78,7 @@ export function BottomNav({
                 ) : typeof badge === "number" ? (
                   <span
                     className={`absolute -right-3 -top-1.5 min-w-[18px] rounded-full px-1 text-center text-[10px] font-bold leading-4 ${
-                      active
-                        ? "bg-[#1B6B4A] text-white"
-                        : "bg-stone-200 text-[#1C1917]"
+                      active ? "bg-sage text-white" : "bg-stone-200 text-ink"
                     }`}
                   >
                     {badge > 99 ? "99+" : badge}
