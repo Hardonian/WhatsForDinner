@@ -670,13 +670,6 @@ body:has(dialog[open], [role="dialog"]) {
 .braise .steam {
   animation: steam 2.8s ease-in-out infinite;
 }
-.plating .braise {
-  position: absolute;
-  bottom: 6px;
-  right: 4px;
-  width: 24%;
-  filter: drop-shadow(0 4px 4px #53291e44);
-}
 @keyframes steam {
   50% {
     transform: translateY(-5px);
@@ -926,6 +919,7 @@ body:has(dialog[open], [role="dialog"]) {
   transform: rotate(-10deg);
 }
 .confetti {
+  z-index: 2;
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -935,14 +929,15 @@ body:has(dialog[open], [role="dialog"]) {
   width: 7px;
   height: 13px;
   border-radius: 2px;
-  top: -15px;
-  animation: tumble 1.7s ease-out both;
+  top: 78px;
+  opacity: 0;
+  animation: tumble 1.4s ease-out;
 }
 @keyframes tumble {
-  to {
-    transform: translateY(520px) rotate(530deg);
-    opacity: 0;
-  }
+  0% { transform: translateY(42px) scale(.4); left: 50%; opacity: 1; }
+  24% { transform: translateY(-62px) rotate(170deg); opacity: 1; }
+  58% { opacity: .92; }
+  100% { transform: translateY(460px) rotate(620deg); opacity: 0; }
 }
 @keyframes shimmer {
   to {
@@ -1032,7 +1027,7 @@ button:disabled {
   margin-top: 10px;
 }
 .pick .plating .dish {
-  height: clamp(135px, 40vw, 168px);
+  height: clamp(125px, 36vw, 148px);
 }
 [aria-label^="Check off "] > span:first-child {
   border-color: var(--color-muted);

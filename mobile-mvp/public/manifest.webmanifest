@@ -2,7 +2,7 @@
   "id": "/",
   "name": "What's For Dinner · Hearthline",
   "short_name": "Hearthline",
-  "description": "Pantry-first dinner picker with optional fridge/receipt scan, 3 tonight picks, step-by-step cook mode, and a shareable shopping list.",
+  "description": "Pantry-first dinner companion with Braise, fridge/receipt scan, Tonight's 3 Picks, Dinner Duel, Mystery Basket, Focus Cook Mode, Shop, and Flavor Passport.",
   "scope": "/",
   "start_url": "/",
   "display": "standalone",

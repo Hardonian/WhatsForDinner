@@ -5,8 +5,24 @@ const server = await preview({
   preview: { host: "127.0.0.1", port: 4194, strictPort: true },
 });
 const errors = new Set();
+async function launchChromium() {
+  try {
+    return await chromium.launch({ headless: true });
+  } catch (err) {
+    if (String(err).includes("Executable doesn't exist")) {
+      for (const channel of ["chrome", "msedge"]) {
+        try {
+          return await chromium.launch({ headless: true, channel });
+        } catch {
+          // Try next installed system browser channel.
+        }
+      }
+    }
+    throw err;
+  }
+}
 try {
-  const browser = await chromium.launch();
+  const browser = await launchChromium();
   try {
     for (const width of [360, 390, 430]) {
       for (const theme of ["light", "dark"]) {
@@ -145,7 +161,8 @@ try {
         await click("Sprout cap");
         await page.reload();
         await page.addScriptTag({ path: "node_modules/axe-core/axe.min.js" });
-        await page.locator(".plating .braise").first().waitFor();
+        await page.locator(".hearth .braise").first().waitFor();
+        assert.equal(await page.locator(".diorama").count(), 0);
         assert.equal(
           await page.evaluate(
             () =>

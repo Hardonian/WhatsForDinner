@@ -3,7 +3,7 @@
 // See mobile-mvp/README.md for the 3-command Android App Bundle (.aab) build flow.
 const config = {
   appId: "com.hardonian.whatsfordinner",
-  appName: "What's For Dinner",
+  appName: "What's For Dinner: Hearthline",
   webDir: "dist",
   bundledWebRuntime: false,
   android: {

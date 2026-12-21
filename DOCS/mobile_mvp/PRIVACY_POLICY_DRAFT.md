@@ -1,7 +1,7 @@
-# Privacy Policy — What's For Dinner (Draft)
+# Privacy Policy — What's For Dinner: Hearthline (Draft)
 
 **Effective Date**: _[Insert Release Date]_  
-**App Name**: What's For Dinner (`com.hardonian.whatsfordinner`)  
+**App Name**: What's For Dinner: Hearthline (`com.hardonian.whatsfordinner`)  
 **Publisher**: Hardonian  
 **Contact Email**: _[Insert Support/Privacy Email, e.g., privacy@yourdomain.com]_
 
@@ -9,15 +9,15 @@
 
 ## 1. Overview
 
-What's For Dinner helps you manage your home pantry, choose weeknight meals, follow step-by-step recipes, and organize a shopping list. We designed the app around data minimization: no ad networks, no third-party behavioral tracking, and full user control to delete all data at any time.
+**What's For Dinner: Hearthline** helps you manage your home pantry with **Braise**, choose weeknight meals from Tonight's 3 Picks, play Dinner Duel and Mystery Basket, follow Focus Cook Mode, earn Flavor Passport stamps, and organize a shopping list. We designed the app around data minimization: no ad networks, no third-party behavioral tracking, and instant user control to delete all data at any time.
 
 ---
 
-## 2. How Your Data Is Handled (Offline Mode vs. Live Cloud Sync)
+## 2. How Your Data Is Handled (Offline v1 Mode vs. Live Cloud Sync)
 
-### A. Offline Prototype / On-Device Mode (Default)
-When you use What's For Dinner in offline mode:
-- **All data stays on your device**: Your pantry inventory, dietary and allergen preferences, recipe swap feedback, and shopping list are stored exclusively in local device storage.
+### A. Offline v1 / On-Device Mode (Default)
+When you use **What's For Dinner: Hearthline** in offline mode:
+- **All data stays on your device**: Your pantry inventory, item expiry dates, dietary and allergen preferences, recipe swap feedback, shopping list, Flavor Passport stamps, unlocked themes/outfits, and local UI counters are stored exclusively in local device storage (`wfd_mvp_v1:*`).
 - **Zero off-device collection**: We do not collect, transmit, or share your personal data, ingredients, or preferences with our servers or any third party.
 
 ### B. Live Account Sync Mode (When Enabled)
@@ -37,29 +37,30 @@ When you sign in to an optional cloud-synced account:
 
 ---
 
-## 4. Sharing Shopping Lists
+## 4. Sharing Shopping Lists & Postcards
 
-When you tap **Share List** or **Copy**, the app exports **plain-text grocery items only** (item names, quantities, units, and checkmarks). Your account info, dietary preferences, and allergen exclusions are never included in exported lists.
+- When you tap **Share List** or **Copy**, the app exports **plain-text grocery items only** (item names, quantities, units, and checkmarks). Your account info, dietary preferences, and allergen exclusions are never included in exported lists.
+- When you tap **Download postcard** after a Mystery Basket round, the app generates a local SVG illustration directly on your device—nothing is uploaded to any server.
 
 ---
 
 ## 5. Food-Safety & Allergen Disclaimer
 
-Recipe suggestions and ingredient matches are provided for meal-planning convenience only and are not medical, nutritional, or allergy-safety guarantees. Always inspect original product labels, verify cross-contact risks, and follow safe food-handling and internal cooking temperature guidelines before serving.
+Recipe suggestions, ingredient matches, Dinner Duel decks, Mystery Basket prompts, and Cook's Nook postcards are provided for meal-planning convenience only and are not medical, nutritional, or allergy-safety guarantees. Always inspect original product labels, verify cross-contact risks, and follow safe food-handling and internal cooking temperature guidelines before serving.
 
 ---
 
 ## 6. Data Retention & Deletion ("Delete All My Data")
 
 You can permanently delete all of your data at any time:
-- **In-App**: Open **Settings & Privacy** (gear icon) → tap **Delete All My Data** → confirm **Yes, Delete Everything**. This immediately wipes all local pantry, preference, feedback, shopping list, and local telemetry data—and, in live sync mode, permanently deletes your cloud account and associated database rows.
+- **In-App**: Open **Settings & Privacy** (gear icon) → tap **Delete All My Data** → confirm **Yes, Delete Everything**. This immediately wipes all local pantry items, expiry dates, taste/allergen preferences, swap feedback weights, shopping lists, Flavor Passport stamps, Braise outfits and counter theme unlocks, duel state, and local telemetry—and, in live sync mode, permanently deletes your cloud account and associated database rows.
 - **Web Deletion Request**: If you have uninstalled the app and used a synced account, you may request account and data deletion at _[Insert Hosted Web Deletion URL]_ or by emailing _[Insert Support/Privacy Email]_.
 
 ---
 
 ## 7. Children's Privacy
 
-What's For Dinner is a general-audience meal-planning utility and is not directed to children under 13 (or the applicable age of digital consent in your jurisdiction). We do not knowingly collect personal information from children.
+**What's For Dinner: Hearthline** is a general-audience meal-planning utility and is not directed to children under 13 (or the applicable age of digital consent in your jurisdiction). We do not knowingly collect personal information from children.
 
 ---
 

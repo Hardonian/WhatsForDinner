@@ -1,6 +1,6 @@
-# What's For Dinner — Mobile MVP (`mobile-mvp`)
+# What's For Dinner: Hearthline — Mobile MVP (`mobile-mvp`)
 
-Standalone, mobile-first 4-screen React + TypeScript + Vite + Tailwind PWA / Capacitor-ready shell implementing the wire contract from `docs/mobile_mvp/MVP_API_CONTRACT.md`, `docs/mobile_mvp/types.ts`, and `docs/mobile_mvp/AI_STUDIO_HANDOFF.md` (`origin/chore/hygiene-and-mobile-mvp-spec`).
+Standalone, mobile-first React + TypeScript + Vite + Tailwind PWA / Capacitor-ready shell for **What's For Dinner: Hearthline** (Living Counter Pantry with **Braise**, Tonight's 3 Picks, **Dinner Duel**, **Mystery Basket**, Focus Cook Mode, Shopping List, and **Flavor Passport**) implementing the wire contract from `docs/mobile_mvp/MVP_API_CONTRACT.md`, `docs/mobile_mvp/types.ts`, and `docs/mobile_mvp/AI_STUDIO_HANDOFF.md`.
 
 ## Quick Start (Offline Prototype Mode — Default)
 
@@ -21,7 +21,7 @@ npm run preview
 ## Installable PWA & Offline Support
 
 - **Manifest**: `public/manifest.webmanifest` (`display: standalone`, `orientation: portrait`, Warm Linen `#FAF7F2` background, Ember `#D94F30` theme, SVG + 192px/512px/maskable PNG icons).
-- **Offline Caching**: `vite.config.ts` emits a versioned `dist/sw.js` precaching the app shell and all hashed JS/CSS assets on first load. In default `mock` mode, the full app (pantry, scan demo, 3 dinner picks, cook mode, shopping list, and delete-all-data) works with zero network after first load.
+- **Offline Caching**: `vite.config.ts` emits a versioned `dist/sw.js` precaching the app shell and all hashed JS/CSS assets on first load. In default `mock` mode, the entire Hearthline app (Pantry, Tonight, Dinner Duel, Mystery Basket, Focus Cook Mode, Shop, Flavor Passport, and Delete All My Data) works with zero network after first load.
 
 ## Android Play Store `.aab` Packaging (3-Command Capacitor Flow)
 

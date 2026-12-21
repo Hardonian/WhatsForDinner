@@ -27,6 +27,7 @@ export const outfits = ["Classic", "Sprout cap", "Chef & apron"];
 export interface Playbox {
   theme: "light" | "dark" | "system";
   reduced: boolean;
+  quiet: boolean;
   counter: number;
   outfit: number;
   expiry: Record<number, string>;
@@ -37,6 +38,7 @@ export interface Playbox {
 export const initial: Playbox = {
   theme: "light",
   reduced: false,
+  quiet: true,
   counter: 0,
   outfit: 0,
   expiry: {},

@@ -108,6 +108,10 @@ export function SettingsModal({
             >
               Reduce motion · {box.reduced ? "On" : "Follow device"}
             </button>
+            <button className="line" aria-pressed={box.quiet}
+              onClick={() => update({ quiet: !box.quiet })}>
+              Quiet mode · {box.quiet ? "On" : "Off · Stamp chimes"}
+            </button>
           </section>
           <section className="rounded-2xl border border-line bg-surface p-3.5">
             <div className="flex items-center justify-between gap-2">

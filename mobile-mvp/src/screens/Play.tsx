@@ -12,6 +12,9 @@ import {
   Handshake,
   LockKeyhole,
 } from "lucide-react";
+import { Hearth } from "../components/Hearth";
+import { Foil } from "../components/Foil";
+import { SwipeCard } from "../components/SwipeCard";
 import { Dish } from "../components/FoodArt";
 import { Braise, Produce } from "../components/Braise";
 import {
@@ -47,12 +50,12 @@ function Countdown({ seconds }: { seconds: number }) {
 export function Reveal({
   title,
   detail,
-  outfit,
+  stamps = [],
   children,
 }: {
   title: string;
   detail: string;
-  outfit: number;
+  stamps?: string[];
   children: React.ReactNode;
 }) {
   return (
@@ -69,9 +72,10 @@ export function Reveal({
           />
         ))}
       </div>
-      <Braise mood="cheering" outfit={outfit} />
-      <small>{detail}</small>
+      <Hearth celebrate/>
       <h2>{title}</h2>
+      <small>{detail}</small>
+      {stamps.length>0 && <div className="tiles stamps awarded">{stamps.map(name=><Stamp name={name} key={name}/>)}</div>}
       {children}
     </section>
   );
@@ -99,11 +103,8 @@ export function Duel({
   const [votes, vote] = useState<string[]>([]);
   const [winner, win] = useState<DinnerPick>();
   const [handoff, pass] = useState(false);
-  const start = useRef(0);
-  const [drag, move] = useState(0);
   const card = deck[round % 5];
   function choose(yes: boolean) {
-    move(0);
     if (round < 5 && yes) vote([...votes, card.id]);
     if (round >= 5 && match(votes, card.id, yes)) {
       win(card);
@@ -122,10 +123,9 @@ export function Duel({
         <Reveal
           title="It’s a match!"
           detail="Dinner Duel  /  Showtime"
-          outfit={outfit}
         >
-          <Dish title={winner.title} />
-          <h3>{winner.title}</h3>
+          <Foil className="winner"><Dish title={winner.title} />
+          <h3>{winner.title}</h3></Foil>
           <button className="cta" onClick={() => select(winner)}>
             Let’s Cook This
           </button>
@@ -152,27 +152,7 @@ export function Duel({
             Dinner Duel · Player {round < 5 ? 1 : 2} · {(round % 5) + 1} / 5
           </small>
           <h2>Would you cook this?</h2>
-          <article
-            key={round}
-            className="pick vote animate-screen-in"
-            style={{ translate: drag + "px", rotate: drag / 12 + "deg" }}
-            onPointerDown={(e) => {
-              if (!e.isPrimary) return;
-              start.current = e.clientX;
-              e.currentTarget.setPointerCapture(e.pointerId);
-            }}
-            onPointerMove={(e) => {
-              if (e.currentTarget.hasPointerCapture(e.pointerId))
-                move(Math.min(100, Math.max(-100, e.clientX - start.current)));
-            }}
-            onPointerCancel={() => move(0)}
-            onPointerUp={(e) => {
-              if (!e.isPrimary) return;
-              const delta = e.clientX - start.current;
-              if (Math.abs(delta) > 55) choose(delta > 0);
-              else move(0);
-            }}
-          >
+          <SwipeCard key={round} choose={choose}>
             <div className="plating">
               <Dish title={card.title} />
             </div>
@@ -182,7 +162,7 @@ export function Duel({
             {card.allergen_flags.length > 0 && (
               <b>Contains {card.allergen_flags.join(", ")}</b>
             )}
-          </article>
+          </SwipeCard>
           <div className="pair">
             <button className="secondary" onClick={() => choose(false)}>
               <X />
@@ -214,7 +194,11 @@ export function Basket({
       </div>
       <small>After-Hours Showdown</small>
       <h2>Mystery Basket</h2>
-      <section className="panel center">
+      <section className="panel center challenge">
+        <div className="cloche" aria-hidden="true">
+          <div className="dome"/>
+          {Array.from({length:12},(_,i)=><i key={i} style={{left: 5+(i*37%87)+"%",animationDelay: .51+(i%4)*.07+"s"}}/>)}
+        </div>
         <Braise mood="excited" outfit={outfit} />
         <h3>Outsmart the Wilt Gremlin</h3>
         <p>
@@ -259,7 +243,8 @@ export function Postcard({ names }: { names: string[] }) {
   }
   return (
     <>
-      <svg
+      <Foil>
+      <svg xmlns="http://www.w3.org/2000/svg"
         ref={ref}
         viewBox="0 0 320 208"
         className="postcard"
@@ -308,6 +293,7 @@ export function Postcard({ names }: { names: string[] }) {
           </text>
         </g>
       </svg>
+      </Foil>
       <button className="cta" onClick={download}>
         <Download size={18} />
         Download postcard
@@ -325,6 +311,12 @@ const hints = [
   "Cook a match",
   "Clear a basket",
 ];
+function Stamp({name}:{name:string}) {
+  const Icon=icons[branches.findIndex(b=>b===name)];
+  return <Foil className="earned">
+    <span><Icon /></span>{name}<p>Stamped</p>
+  </Foil>;
+}
 export function Passport({
   box,
   update,
@@ -342,17 +334,18 @@ export function Passport({
         {box.stamps.length} of 6 stamps · {box.dishes.length} dishes
       </small>
       <h2>Flavor Passport</h2>
+      <Hearth />
       <div className="tiles stamps">
         {branches.map((b, i) => {
           const Icon = icons[i];
-          const has = box.stamps.includes(b);
+          if(box.stamps.includes(b)) return <Stamp key={b} name={b}/>;
           return (
-            <div className={has ? "earned" : ""} key={b}>
+            <div key={b}>
               <span>
                 <Icon />
               </span>
               {b}
-              <p>{has ? "Stamped" : hints[i]}</p>
+              <p>{hints[i]}</p>
             </div>
           );
         })}
@@ -400,7 +393,7 @@ export function Passport({
       <h3>Cook’s Nook</h3>
       {!gallery.length && <p>No postcards match your current preferences.</p>}
       {gallery.slice(0, 2).map((p) => (
-        <article className="panel nook" key={p.id}>
+        <Foil key={p.id}><article className="panel nook">
           <Dish title={p.title} />
           <small>Made with pantry swaps</small>
           <h3>{p.title}</h3>
@@ -411,7 +404,7 @@ export function Passport({
           <button className="secondary" onClick={() => select(p)}>
             Try with my pantry
           </button>
-        </article>
+        </article></Foil>
       ))}
     </div>
   );

@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { Braise } from "../components/Braise";
+import { Hearth } from "../components/Hearth";
 import { Swords, ShoppingBasket } from "lucide-react";
 import { Dish } from "../components/FoodArt";
 import { useRef } from "react";
@@ -22,7 +22,6 @@ import type {
 } from "../contracts/types.ts";
 
 interface TonightPicksScreenProps {
-  outfit: number;
   duelReady: boolean;
   basketReady: boolean;
   launch: (game: "duel" | "basket") => void;
@@ -46,7 +45,6 @@ const TIME_OPTIONS: Array<{ value: CookTimeFilter; label: string }> = [
 ];
 
 export function TonightPicksScreen({
-  outfit,
   duelReady,
   basketReady,
   launch,
@@ -100,6 +98,7 @@ export function TonightPicksScreen({
           </button>
         </div>
 
+        <Hearth />
         <div
           role="group"
           aria-label="Maximum cook time filter"
@@ -260,12 +259,6 @@ export function TonightPicksScreen({
                     }}
                   >
                     <Dish title={pick.title} />
-                    {!index && (
-                      <Braise
-                        outfit={outfit}
-                        mood={!missingCount ? "excited" : "calm"}
-                      />
-                    )}
                     <span className="rank">
                       {index === 0 ? "✦ Tonight’s pick" : `Pick #${index + 1}`}
                     </span>

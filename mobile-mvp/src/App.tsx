@@ -10,6 +10,7 @@ import {
   type Update,
 } from "./domain/hearth";
 import { Duel, Basket, Passport, Postcard, Reveal } from "./screens/Play";
+import { HearthEffects, useHearthEffects, ceramicChime } from "./components/hearthEffects";
 import { Settings } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -90,6 +91,7 @@ export function App() {
     detail: "",
     swept: [] as string[],
     names: [] as string[],
+    stamps: [] as string[],
   });
   const update: Update = (change) => {
     const next = { ...box, ...change };
@@ -507,7 +509,7 @@ export function App() {
     setBox(initial);
     open(null);
     setWon(false);
-    setReward({ title: "", detail: "", swept: [], names: [] });
+    setReward({ title: "", detail: "", swept: [], names: [], stamps: [] });
     setCookTimeFilter(30);
     setConflictNotice(null);
     const cleanLearning = createEmptyPreferenceLearning();
@@ -575,13 +577,13 @@ export function App() {
       );
       const stamps = next.stamps.filter((s) => !box.stamps.includes(s));
       update({ ...next, expiry });
+      if (stamps.length && !box.quiet) ceramicChime();
       setPantryCategories(cats);
       savePantryCategories(cats);
       setReward({
         title: pick ? "Dinner served!" : "Basket cleared!",
-        detail: stamps.length
-          ? "Stamped · " + stamps.join(" · ")
-          : "A little kitchen magic",
+        detail: stamps.length ? "New in your passport" : "A little kitchen magic",
+        stamps,
         swept: pick ? rows.map((r) => r.ingredient) : [],
         names: pick ? [] : rows.map((r) => r.ingredient),
       });
@@ -595,6 +597,8 @@ export function App() {
     setPantry(await adapter.pantry());
     await refreshPicks(adapter, cookTimeFilter, localLearning);
   };
+  const effects = useHearthEffects(box, settingsOpen,
+    pantry.filter(row => (row.quantity ?? 0) > 0 && rescue(box.expiry[row.id])).length);
   const back = () => open(null);
   const remainingListCount = (shoppingList?.items ?? []).filter(
     (i) => !i.checked,
@@ -636,6 +640,7 @@ export function App() {
         )}
 
         {/* Active Screen Content */}
+        <HearthEffects.Provider value={effects}>
         <main className="flex-1 px-4 pt-3">
           {!sheet && activeTab === "pantry" && (
             <PantryScreen
@@ -660,7 +665,6 @@ export function App() {
           {!sheet && activeTab === "picks" && (
             <TonightPicksScreen
               picksResponse={safePicks}
-              outfit={box.outfit}
               duelReady={deck.length === 5}
               basketReady={basket.length === 3}
               launch={(game) => {
@@ -724,7 +728,7 @@ export function App() {
                 <Reveal
                   title={reward.title}
                   detail={reward.detail}
-                  outfit={box.outfit}
+                  stamps={reward.stamps}
                 >
                   {reward.swept.length > 0 && (
                     <div className="sweep">
@@ -772,6 +776,7 @@ export function App() {
             />
           )}
         </main>
+        </HearthEffects.Provider>
 
         {/* Floating Undo / Status Toast */}
         {toast && (

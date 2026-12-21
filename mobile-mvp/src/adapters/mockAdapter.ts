@@ -168,7 +168,7 @@ function buildMockDetections(
       unit: "whole",
       category: "produce",
       confidence: 0.92,
-      estimatedExpiryDate: daysFromNowIso(7),
+      estimatedExpiryDate: daysFromNowIso(2),
     },
     {
       id: "fridge-3",
