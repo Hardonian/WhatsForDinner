@@ -18,6 +18,10 @@ import {
 } from "./domain/hearth";
 import { Duel, Basket, Passport, Reveal } from "./screens/Play";
 import { HearthEffects, useHearthEffects } from "./components/hearthEffects";
+import {
+  registerAndroidBackHandler,
+  syncNativeStatusBar,
+} from "./platform/androidBack.ts";
 import { Fridge, PinMeal } from "./components/Fridge";
 import { enableSound, sound } from "./audio/sound";
 import { Settings, Volume2, VolumeX } from "lucide-react";
@@ -132,6 +136,9 @@ export function App() {
       document.documentElement.dataset.system = scheme.matches
         ? "dark"
         : "light";
+      const isDark =
+        box.theme === "dark" || (box.theme === "system" && scheme.matches);
+      syncNativeStatusBar(isDark);
     };
     apply();
     scheme.addEventListener("change", apply);
@@ -141,6 +148,25 @@ export function App() {
   }, [box.theme, box.reduced]);
   const generation = useRef(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const backStateRef = useRef({
+    settingsOpen,
+    sheet,
+    busy,
+    activeTab,
+  });
+  backStateRef.current = { settingsOpen, sheet, busy, activeTab };
+
+  useEffect(
+    () =>
+      registerAndroidBackHandler(() => backStateRef.current, {
+        onCloseSettings: () => setSettingsOpen(false),
+        onCloseDialog: () => {},
+        onCloseSheet: () => open(null),
+        onGoHome: () => setActiveTab("picks"),
+      }),
+    [],
+  );
 
   const [pantry, setPantry] = useState<Ingredient[]>([]);
   const [pantryCategories, setPantryCategories] = useState<

@@ -509,6 +509,7 @@ body:has(dialog[open], [role="dialog"]) {
   width: min(94%, 410px);
   max-height: 90dvh;
   padding: 20px;
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
 }
 .focus-cook[open] {
   animation: appear 0.22s;

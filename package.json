@@ -120,6 +120,7 @@
     "mobile:sync": "cd apps/web && npx cap sync",
     "mobile:open:ios": "cd apps/web && npx cap open ios",
     "mobile:open:android": "cd apps/web && npx cap open android",
+    "preflight:android": "node scripts/preflight-android.mjs",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",

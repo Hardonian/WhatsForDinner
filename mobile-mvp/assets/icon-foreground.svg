@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- Android Adaptive Icon Foreground (108x108 canvas, Braise mark centered inside 66dp safe zone) -->
+  <g transform="translate(18 18) scale(0.72)">
+    <g fill="#FFF6DE">
+      <path d="M23 51H77V60Q76 79 60 79H40Q24 79 23 60ZM17 54H83V60H17Z"/>
+      <rect x="20" y="42" width="60" height="6" rx="3"/>
+      <path d="M53 10Q55 23 67 25Q55 27 53 39Q50 27 39 25Q50 23 53 10"/>
+      <path d="M34 37Q26 33 33 26M70 36Q65 33 70 29" fill="none" stroke="#FFF6DE" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <path d="M34 59Q35 69 45 70" stroke="#E89063" fill="none" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>

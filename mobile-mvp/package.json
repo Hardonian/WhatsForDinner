@@ -13,7 +13,8 @@
     "test:expansion": "node tests/expansion.mjs",
     "test:diorama": "node tests/diorama.mjs",
     "test:hearth": "node tests/hearth-browser.mjs",
-    "test:e2e": "node tests/e2e-mobile-journey.mjs"
+    "test:e2e": "node tests/e2e-mobile-journey.mjs",
+    "preflight:android": "node ../scripts/preflight-android.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",
