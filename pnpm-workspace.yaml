@@ -85,6 +85,13 @@ overrides:
   'source-map-js': '>=1.2.2'
   'undici@<6.28.1': '>=6.28.1'
 
+# pnpm 11 enforces a 1-day minimum release age by default. glob@15.0.9
+# depends on minimatch@11.0.21, published 2026-12-21T17:47:44Z, which is
+# younger than the cutoff; exempt that exact version so the lockfile remains
+# installable while the new release matures.
+minimumReleaseAgeExclude:
+  - minimatch@11.0.21
+
 # Pnpm 11 blocks dependency lifecycle scripts by default. None of these
 # packages is imported by production application code; explicitly denying them
 # keeps installs reproducible without granting a broad execution exception.
