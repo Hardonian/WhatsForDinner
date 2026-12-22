@@ -23,6 +23,7 @@ export const STORAGE_KEYS = {
   pantryCategories: `${STORAGE_PREFIX}pantry_categories`,
   preferenceLearning: `${STORAGE_PREFIX}preference_learning`,
   telemetry: `${STORAGE_PREFIX}telemetry`,
+  billingState: `${STORAGE_PREFIX}billing_state`,
 } as const;
 
 export interface PersistedMockState {

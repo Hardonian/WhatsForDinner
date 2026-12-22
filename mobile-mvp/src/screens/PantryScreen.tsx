@@ -17,6 +17,12 @@ import {
   X,
 } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
+import {
+  CLOUD_FEATURE_META,
+  evaluateFeatureAccess,
+  type CloudFeatureKey,
+  type EntitlementSnapshot,
+} from "../billing/index.ts";
 import type {
   DetectedIngredient,
   Ingredient,
@@ -40,6 +46,8 @@ interface PantryScreenProps {
   pantryCategories: Record<number, PantryCategory>;
   profile: TasteProfile | null;
   isMockMode: boolean;
+  entitlement: EntitlementSnapshot;
+  onOpenPlus: (feature?: CloudFeatureKey) => void;
   onAddManual: (
     ingredient: string,
     quantity: number,
@@ -96,6 +104,8 @@ export function PantryScreen({
   pantryCategories,
   profile,
   isMockMode,
+  entitlement,
+  onOpenPlus,
   onAddManual,
   onEditItem,
   onRemoveItem,
@@ -143,8 +153,20 @@ export function PantryScreen({
       ? pantry
       : pantry.filter((item) => getItemCategory(item) === selectedCategory);
 
+  const scanQuota = entitlement.quotas.pantry_photo_scan;
+  const scanAccess = evaluateFeatureAccess(entitlement, "pantry_photo_scan", {
+    isOnline: isMockMode || (typeof navigator === "undefined" ? true : navigator.onLine),
+  });
+
   const triggerScanPicker = (imageType: ScanPantryRequest["imageType"]) => {
     setScanError(null);
+    if (!scanAccess.allowed) {
+      setScanError(
+        scanAccess.userMessage ??
+          CLOUD_FEATURE_META.pantry_photo_scan.fallbackMessage,
+      );
+      return;
+    }
     setPendingScanType(imageType);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -172,9 +194,11 @@ export function PantryScreen({
         imageType,
       });
       setReviewItems(items);
-    } catch {
+    } catch (error) {
       setScanError(
-        "Scan failed. You can still type ingredients directly below.",
+        error instanceof Error && error.message
+          ? error.message
+          : "Scan failed. You can still type ingredients directly below.",
       );
     } finally {
       setScanning(false);
@@ -348,6 +372,19 @@ export function PantryScreen({
             onClick={() => triggerScanPicker("receipt")}
           >
             <ReceiptText size={17} /> Scan Receipt
+          </button>
+        </div>
+        <div className="mt-2 flex items-center justify-between gap-2 pb-2 text-xs">
+          <span>
+            Cloud scans: <strong>{scanQuota.remaining}/{scanQuota.limit}</strong> left this month
+          </span>
+          <button
+            type="button"
+            onClick={() => onOpenPlus("pantry_photo_scan")}
+            className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-surface px-2.5 text-[11px] font-bold text-herb ring-1 ring-line"
+          >
+            <Sparkles size={12} aria-hidden="true" />
+            <span>Hearthline+</span>
           </button>
         </div>
         {isMockMode && (

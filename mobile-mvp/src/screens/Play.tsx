@@ -12,7 +12,9 @@ import {
   Leaf,
   Handshake,
   LockKeyhole,
+  Sparkles,
 } from "lucide-react";
+import type { CloudFeatureKey } from "../billing/index.ts";
 import { HearthEffects } from "../components/hearthEffects";
 import { FlavorCards } from "../components/FlavorCards";
 import { sound } from "../audio/sound";
@@ -414,6 +416,7 @@ export function Passport({
   favorites,
   pin,
   select,
+  onOpenPlus,
 }: {
   box: Playbox;
   update: Update;
@@ -421,6 +424,7 @@ export function Passport({
   favorites: DinnerPick[];
   pin: PinAction;
   select: (pick: DinnerPick) => void;
+  onOpenPlus?: (feature?: CloudFeatureKey) => void;
 }) {
   return (
     <div className="stage animate-screen-in">
@@ -475,6 +479,16 @@ export function Passport({
             mood={box.stamps.length ? "excited" : "calm"}
           />
         </div>
+        {onOpenPlus && (
+          <button
+            type="button"
+            className="line"
+            onClick={() => onOpenPlus("kitchen_cosmetics")}
+          >
+            <Sparkles size={14} aria-hidden="true" />
+            <span>Bonus kitchen cosmetics · Hearthline+</span>
+          </button>
+        )}
         {[counters, outfits].map((group, g) => (
           <div key={g}>
             <small>{g ? "Braise" : "Kitchen counter"}</small>

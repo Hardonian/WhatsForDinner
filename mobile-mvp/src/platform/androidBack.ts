@@ -4,6 +4,7 @@ export type SheetKind = "duel" | "basket" | "recipe" | "reward" | null;
 
 export interface AndroidBackState {
   settingsOpen: boolean;
+  plusSheetOpen?: boolean;
   hasOpenDialog: boolean;
   sheet: SheetKind;
   busy: boolean;
@@ -12,6 +13,7 @@ export interface AndroidBackState {
 
 export type AndroidBackAction =
   | "ignore"
+  | "close-plus-sheet"
   | "close-settings"
   | "close-dialog"
   | "close-sheet"
@@ -21,14 +23,16 @@ export type AndroidBackAction =
 /**
  * Pure priority resolver for Android hardware back-button presses:
  * 1. Never interrupt an active pantry/cook mutation (`busy`).
- * 2. Close Settings & Privacy modal first.
- * 3. Close any open native <dialog> (e.g., Focus Cook Mode).
- * 4. Close active full-screen sheets (Dinner Duel, Mystery Basket, Cook View, Reward).
- * 5. Return to the 1-tap 5 PM Pick home tab ("picks") from secondary tabs.
- * 6. Exit the app cleanly only from the home tab with no overlays open.
+ * 2. Close Hearthline+ sheet if open (may be opened from Settings or a cloud badge).
+ * 3. Close Settings & Privacy modal.
+ * 4. Close any open native <dialog> (e.g., Focus Cook Mode).
+ * 5. Close active full-screen sheets (Dinner Duel, Mystery Basket, Cook View, Reward).
+ * 6. Return to the 1-tap 5 PM Pick home tab ("picks") from secondary tabs.
+ * 7. Exit the app cleanly only from the home tab with no overlays open.
  */
 export function resolveBackAction(state: AndroidBackState): AndroidBackAction {
   if (state.busy) return "ignore";
+  if (state.plusSheetOpen) return "close-plus-sheet";
   if (state.settingsOpen) return "close-settings";
   if (state.hasOpenDialog) return "close-dialog";
   if (state.sheet !== null) return "close-sheet";
@@ -66,6 +70,7 @@ function getCapacitor(): CapacitorGlobal | undefined {
 }
 
 export interface AndroidBackHandlers {
+  onClosePlusSheet?: () => void;
   onCloseSettings: () => void;
   onCloseDialog: () => void;
   onCloseSheet: () => void;
@@ -94,6 +99,9 @@ export function registerAndroidBackHandler(
 
     switch (action) {
       case "ignore":
+        return true;
+      case "close-plus-sheet":
+        handlers.onClosePlusSheet?.();
         return true;
       case "close-settings":
         handlers.onCloseSettings();
@@ -145,7 +153,14 @@ export function registerAndroidBackHandler(
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Escape" && getState().settingsOpen) {
+    if (event.key !== "Escape") return;
+    const state = getState();
+    if (state.plusSheetOpen) {
+      event.preventDefault();
+      handlers.onClosePlusSheet?.();
+      return;
+    }
+    if (state.settingsOpen) {
       event.preventDefault();
       handlers.onCloseSettings();
     }

@@ -17,11 +17,20 @@ import type {
 
 export class MobileError extends Error {
   readonly status: number;
+  readonly code?: string;
+  readonly details?: Record<string, unknown>;
 
-  constructor(status: number, message = "Mobile request failed") {
+  constructor(
+    status: number,
+    message = "Mobile request failed",
+    code?: string,
+    details?: Record<string, unknown>,
+  ) {
     super(message);
     this.name = "MobileError";
     this.status = status;
+    this.code = code;
+    this.details = details;
   }
 }
 

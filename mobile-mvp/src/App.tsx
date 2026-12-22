@@ -41,7 +41,17 @@ import {
   type MobileDataAdapter,
 } from "./adapters/index.ts";
 import { BottomNav, type AppTab } from "./components/BottomNav.tsx";
+import { HearthlinePlusSheet } from "./components/HearthlinePlusSheet.tsx";
 import { SettingsModal } from "./components/SettingsModal.tsx";
+import {
+  buildBillingProducts,
+  createFreeEntitlementSnapshot,
+  resolveBillingAdapter,
+  type BillingProduct,
+  type BillingSku,
+  type CloudFeatureKey,
+  type EntitlementSnapshot,
+} from "./billing/index.ts";
 import type {
   CookTimeFilter,
   DetectedIngredient,
@@ -146,20 +156,75 @@ export function App() {
     document.documentElement.dataset.motion = box.reduced ? "reduce" : "auto";
     return () => scheme.removeEventListener("change", apply);
   }, [box.theme, box.reduced]);
+  const billingAdapter = useMemo(
+    () =>
+      resolveBillingAdapter({
+        VITE_BILLING_PROVIDER: import.meta.env.VITE_BILLING_PROVIDER,
+        VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
+        VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env
+          .VITE_SUPABASE_PUBLISHABLE_KEY,
+        VITE_PLAY_PRICE_MONTHLY: import.meta.env.VITE_PLAY_PRICE_MONTHLY,
+        VITE_PLAY_PRICE_ANNUAL: import.meta.env.VITE_PLAY_PRICE_ANNUAL,
+      }),
+    [],
+  );
+
+  const [entitlement, setEntitlement] = useState<EntitlementSnapshot>(() =>
+    createFreeEntitlementSnapshot(),
+  );
+  const [billingProducts, setBillingProducts] = useState<BillingProduct[]>(() =>
+    buildBillingProducts({
+      monthlyDisplayPrice: import.meta.env.VITE_PLAY_PRICE_MONTHLY,
+      annualDisplayPrice: import.meta.env.VITE_PLAY_PRICE_ANNUAL,
+    }),
+  );
+  const [plusSheetOpen, setPlusSheetOpen] = useState(false);
+  const [plusHighlight, setPlusHighlight] = useState<CloudFeatureKey | null>(
+    null,
+  );
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([
+      billingAdapter.getEntitlement(),
+      billingAdapter.getProducts(),
+    ]).then(([ent, prods]) => {
+      if (!active) return;
+      setEntitlement(ent);
+      setBillingProducts(prods);
+    });
+    return () => {
+      active = false;
+    };
+  }, [billingAdapter]);
+
+  const openPlusSheet = useCallback((feature?: CloudFeatureKey) => {
+    setPlusHighlight(feature ?? null);
+    setPlusSheetOpen(true);
+  }, []);
+
   const generation = useRef(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const backStateRef = useRef({
     settingsOpen,
+    plusSheetOpen,
     sheet,
     busy,
     activeTab,
   });
-  backStateRef.current = { settingsOpen, sheet, busy, activeTab };
+  backStateRef.current = {
+    settingsOpen,
+    plusSheetOpen,
+    sheet,
+    busy,
+    activeTab,
+  };
 
   useEffect(
     () =>
       registerAndroidBackHandler(() => backStateRef.current, {
+        onClosePlusSheet: () => setPlusSheetOpen(false),
         onCloseSettings: () => setSettingsOpen(false),
         onCloseDialog: () => {},
         onCloseSheet: () => open(null),
@@ -339,8 +404,30 @@ export function App() {
     request: ScanPantryRequest,
   ): Promise<DetectedIngredient[]> => {
     trackEvent("scan_started");
-    const response = await adapter.scan(request);
-    return response.detectedItems;
+    if (adapter.mode === "mock") {
+      const quotaRes = await billingAdapter.consumeQuota("pantry_photo_scan", 1);
+      setEntitlement(quotaRes.entitlement);
+      if (!quotaRes.allowed) {
+        throw new MobileError(
+          429,
+          quotaRes.message ??
+            "Monthly cloud photo scan quota reached. Manual quick-add below is always free.",
+          "quota_exceeded",
+        );
+      }
+    }
+    try {
+      const response = await adapter.scan(request);
+      return response.detectedItems;
+    } catch (error) {
+      if (error instanceof MobileError && error.status === 429) {
+        showToast({
+          message:
+            "Monthly cloud scan quota reached—manual quick-add and local picks remain ready.",
+        });
+      }
+      throw error;
+    }
   };
 
   const handleConfirmScan = async (items: DetectedIngredient[]) => {
@@ -558,10 +645,29 @@ export function App() {
     showToast({ message: "Reloaded latest shopping list" });
   };
 
+  const handleStartPlusTrial = async (sku: BillingSku): Promise<string> => {
+    const res = await billingAdapter.startTrial(sku);
+    setEntitlement(res.entitlement);
+    return res.message;
+  };
+
+  const handlePurchasePlus = async (sku: BillingSku): Promise<string> => {
+    const res = await billingAdapter.purchase(sku);
+    setEntitlement(res.entitlement);
+    return res.message;
+  };
+
+  const handleRestorePurchases = async (): Promise<string> => {
+    const res = await billingAdapter.restorePurchases();
+    setEntitlement(res.entitlement);
+    return res.message;
+  };
+
   // --- Full Data Deletion ---
 
   const handleDeleteAllData = async () => {
     await adapter.deleteAccount();
+    billingAdapter.clearLocalState();
     wipeAllLocalData();
 
     generation.current++;
@@ -569,6 +675,9 @@ export function App() {
     enableSound(false);
     setBox(initial);
     open(null);
+    setPlusSheetOpen(false);
+    setPlusHighlight(null);
+    setEntitlement(await billingAdapter.getEntitlement());
     setWon(false);
     setReward({ title: "", detail: "", swept: [], names: [], stamps: [] });
     setCookTimeFilter(30);
@@ -820,6 +929,8 @@ export function App() {
                 pantryCategories={pantryCategories}
                 profile={profile}
                 isMockMode={adapter.mode === "mock"}
+                entitlement={entitlement}
+                onOpenPlus={openPlusSheet}
                 onAddManual={handleAddManual}
                 onEditItem={handleEditPantryItem}
                 onRemoveItem={handleRemovePantryItem}
@@ -878,6 +989,7 @@ export function App() {
                 favorites={box.favorites.filter((p) => permits(p, profile))}
                 pin={pin}
                 select={handleSelectPick}
+                onOpenPlus={openPlusSheet}
               />
             )}
             {sheet && (
@@ -1030,9 +1142,25 @@ export function App() {
           dataDeletionUrl={envResolution.dataDeletionUrl}
           localLearning={localLearning}
           telemetryCount={telemetryCount}
+          entitlement={entitlement}
+          onOpenPlus={() => openPlusSheet()}
           onClose={() => setSettingsOpen(false)}
           onResetLearning={() => void handleResetFeedback()}
           onDeleteAllData={handleDeleteAllData}
+        />
+
+        {/* Calm, Play-Compliant Hearthline+ Sheet (never shown unsolicited on launch) */}
+        <HearthlinePlusSheet
+          open={plusSheetOpen}
+          entitlement={entitlement}
+          products={billingProducts}
+          isMockBilling={billingAdapter.isMock}
+          manageUrl={billingAdapter.getManageSubscriptionUrl()}
+          highlightedFeature={plusHighlight}
+          onClose={() => setPlusSheetOpen(false)}
+          onStartTrial={handleStartPlusTrial}
+          onPurchase={handlePurchasePlus}
+          onRestorePurchases={handleRestorePurchases}
         />
       </div>
     </div>

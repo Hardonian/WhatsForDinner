@@ -96,7 +96,29 @@ export function createLiveAdapter(
     });
 
     if (!res.ok) {
-      throw new MobileError(res.status, `Request failed with HTTP ${res.status}`);
+      let message = `Request failed with HTTP ${res.status}`;
+      let code: string | undefined;
+      let details: Record<string, unknown> | undefined;
+      try {
+        const contentType = res.headers.get("content-type") ?? "";
+        if (contentType.includes("application/json")) {
+          const errBody = (await res.json()) as Record<string, unknown>;
+          if (typeof errBody.message === "string" && errBody.message.trim()) {
+            message = errBody.message;
+          } else if (typeof errBody.error === "string" && errBody.error.trim()) {
+            message = errBody.error;
+          }
+          if (typeof errBody.code === "string") {
+            code = errBody.code;
+          } else if (typeof errBody.error === "string") {
+            code = errBody.error;
+          }
+          details = errBody;
+        }
+      } catch {
+        // Keep generic HTTP error message when error body is not parseable JSON.
+      }
+      throw new MobileError(res.status, message, code, details);
     }
     if (res.status === 204) {
       return undefined as T;

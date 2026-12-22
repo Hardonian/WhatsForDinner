@@ -6,10 +6,16 @@ import {
   ExternalLink,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
 import { useState } from "react";
+import {
+  SACRED_FREE_PLEDGE,
+  formatEntitlementStatusLabel,
+  type EntitlementSnapshot,
+} from "../billing/index.ts";
 import type { DataMode, LocalPreferenceLearning } from "../contracts/types.ts";
 
 interface SettingsModalProps {
@@ -23,6 +29,8 @@ interface SettingsModalProps {
   dataDeletionUrl: string;
   localLearning: LocalPreferenceLearning;
   telemetryCount: number;
+  entitlement: EntitlementSnapshot;
+  onOpenPlus: () => void;
   onClose: () => void;
   onResetLearning: () => void;
   onDeleteAllData: () => Promise<void>;
@@ -39,6 +47,8 @@ export function SettingsModal({
   dataDeletionUrl,
   localLearning,
   telemetryCount,
+  entitlement,
+  onOpenPlus,
   onClose,
   onResetLearning,
   onDeleteAllData,
@@ -116,6 +126,45 @@ export function SettingsModal({
               Quiet mode · {box.quiet ? "On" : "Off · Sounds enabled"}
             </button>
           </section>
+          <section className="rounded-2xl border border-line bg-surface p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-herb" aria-hidden="true" />
+                <span className="text-sm font-bold text-ink">
+                  Hearthline+ &amp; Cloud Quota
+                </span>
+              </div>
+              <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-900">
+                {formatEntitlementStatusLabel(entitlement.status)}
+              </span>
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted">
+              {SACRED_FREE_PLEDGE} Cloud extras left this month:{" "}
+              <strong className="text-ink">
+                {entitlement.quotas.cloud_ai_recipes.remaining}/
+                {entitlement.quotas.cloud_ai_recipes.limit}
+              </strong>{" "}
+              AI recipes ·{" "}
+              <strong className="text-ink">
+                {entitlement.quotas.pantry_photo_scan.remaining}/
+                {entitlement.quotas.pantry_photo_scan.limit}
+              </strong>{" "}
+              photo scans.
+            </p>
+            <button
+              type="button"
+              onClick={onOpenPlus}
+              className="mt-2.5 flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-paper px-3 text-xs font-semibold text-ink"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-herb" aria-hidden="true" />
+              <span>
+                {entitlement.tier === "hearthline_plus"
+                  ? "Manage Hearthline+ & Restore"
+                  : "Explore Hearthline+ & Restore"}
+              </span>
+            </button>
+          </section>
+
           <section className="rounded-2xl border border-line bg-surface p-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -246,7 +295,8 @@ export function SettingsModal({
                   Permanently wipes your pantry inventory, taste profile,
                   allergens, pick feedback weights, shopping list, Passport,
                   Fridge Board, Flavor Cards, Plating Studio preferences,
-                  cosmetics, sound settings and local telemetry.
+                  cosmetics, sound settings, cached plan/quota state, and local
+                  telemetry.
                 </p>
               </div>
             </div>

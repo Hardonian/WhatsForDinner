@@ -7,6 +7,7 @@ describe("Android hardware back-button priority", () => {
     assert.equal(
       resolveBackAction({
         settingsOpen: true,
+        plusSheetOpen: true,
         hasOpenDialog: true,
         sheet: "duel",
         busy: true,
@@ -18,6 +19,19 @@ describe("Android hardware back-button priority", () => {
     assert.equal(
       resolveBackAction({
         settingsOpen: true,
+        plusSheetOpen: true,
+        hasOpenDialog: true,
+        sheet: "duel",
+        busy: false,
+        activeTab: "pantry",
+      }),
+      "close-plus-sheet",
+    );
+
+    assert.equal(
+      resolveBackAction({
+        settingsOpen: true,
+        plusSheetOpen: false,
         hasOpenDialog: true,
         sheet: "duel",
         busy: false,
