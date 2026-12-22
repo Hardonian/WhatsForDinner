@@ -92,9 +92,9 @@ overrides:
 minimumReleaseAgeExclude:
   - minimatch@11.0.21
 
-# Pnpm 11 blocks dependency lifecycle scripts by default. None of these
-# packages is imported by production application code; explicitly denying them
-# keeps installs reproducible without granting a broad execution exception.
+# Pnpm 11 blocks dependency lifecycle scripts by default. Allow esbuild so Vite
+# and build tooling can run its postinstall binary setup; keep all other
+# packages explicitly denied without granting a broad execution exception.
 allowBuilds:
   '@prisma/client': false
   '@prisma/engines': false
@@ -104,7 +104,7 @@ allowBuilds:
   core-js-pure: false
   detox: false
   dtrace-provider: false
-  esbuild: false
+  esbuild: true
   msgpackr-extract: false
   prisma: false
   puppeteer: false
