@@ -141,6 +141,7 @@ select {
 .safe-top {
   padding-top: max(14px, env(safe-area-inset-top));
   background: color-mix(in srgb, var(--color-paper) 94%, transparent);
+  -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--color-line);
 }
@@ -352,6 +353,7 @@ button:disabled:not(.timer button) {
   border: 1px solid var(--color-line);
   border-radius: 26px;
   padding: 6px;
+  -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
   box-shadow: 0 5px 28px #32170821;
 }
@@ -427,6 +429,7 @@ body:has(dialog[open], [role="dialog"]) {
   position: relative;
   touch-action: pan-y pinch-zoom;
   transition: transform 0.15s;
+  -webkit-user-select: none;
   user-select: none;
 }
 .dish {
@@ -747,6 +750,7 @@ body:has(dialog[open], [role="dialog"]) {
 }
 .stage .vote {
   touch-action: pan-y;
+  -webkit-user-select: none;
   user-select: none;
 }
 .vote p {
