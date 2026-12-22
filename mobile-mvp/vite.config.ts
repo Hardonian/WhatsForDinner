@@ -26,7 +26,8 @@ function offlineServiceWorkerPlugin(): Plugin {
       ).sort();
 
       const versionHash = createHash("sha256")
-        .update(precacheUrls.join("|"))
+        // Rotate old caches that may contain dynamically fetched responses.
+        .update(`shell-only-v2|${precacheUrls.join("|")}`)
         .digest("hex")
         .slice(0, 10);
       const cacheName = `wfd-mobile-mvp-${versionHash}`;
@@ -68,15 +69,9 @@ self.addEventListener("fetch", (event) => {
 
   // Navigation requests: serve cached app shell immediately if offline, otherwise network-first with cache fallback
   if (request.mode === "navigate") {
+    if (url.pathname !== "/" && url.pathname !== "/index.html") return;
     event.respondWith(
       fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put("/index.html", copy));
-          }
-          return response;
-        })
         .catch(() =>
           caches
             .match("/index.html", { ignoreVary: true })
@@ -85,6 +80,10 @@ self.addEventListener("fetch", (event) => {
     );
     return;
   }
+
+  // Only cache the known app shell and static assets. Same-origin API responses
+  // may contain private data and must remain under normal network semantics.
+  if (!PRECACHE_URLS.includes(url.pathname)) return;
 
   // Static app assets: cache-first (ignoreVary handles Vite crossorigin script/link headers), backfilling cache on first fetch
   event.respondWith(

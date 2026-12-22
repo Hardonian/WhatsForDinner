@@ -62,9 +62,9 @@ export function createMemoryStorage(): StorageLike {
 }
 
 export function getDefaultStorage(): StorageLike {
-  if (typeof window !== "undefined" && typeof window.localStorage !== "undefined") {
+  if (typeof window !== "undefined") {
     try {
-      return window.localStorage;
+      if (typeof window.localStorage !== "undefined") return window.localStorage;
     } catch {
       return createMemoryStorage();
     }

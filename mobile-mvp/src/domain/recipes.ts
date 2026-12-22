@@ -423,7 +423,7 @@ export function isRecognizedAllergen(
 ): boolean {
   const norm = normalizeToken(allergen);
   if (!norm) return true;
-  if (norm in ALLERGEN_FAMILIES) return true;
+  if (Object.hasOwn(ALLERGEN_FAMILIES, norm)) return true;
   return catalog.some(
     (recipe) =>
       recipe.allergens.some((flag) => ingredientNamesMatch(flag, norm)) ||
@@ -445,7 +445,9 @@ export function recipeMatchesAllergen(
   if (!Array.isArray(recipe.allergens) || !Array.isArray(recipe.ingredients)) {
     return true;
   }
-  const familyTerms = ALLERGEN_FAMILIES[norm] ?? [norm];
+  const familyTerms = Object.hasOwn(ALLERGEN_FAMILIES, norm)
+    ? ALLERGEN_FAMILIES[norm]
+    : [norm];
 
   for (const term of familyTerms) {
     if (recipe.allergens.some((flag) => ingredientNamesMatch(flag, term))) {
@@ -596,8 +598,7 @@ export function generateDinnerPicksLocal(
   // Present-but-blank or non-string entries mean the allergen metadata is
   // missing or corrupted. Never read that as "no allergies".
   if (
-    allergiesRaw.some((a) => typeof a !== "string") ||
-    (allergiesRaw.length > 0 && allergies.length === 0)
+    allergiesRaw.some((a) => typeof a !== "string" || !normalizeToken(a))
   ) {
     return empty;
   }

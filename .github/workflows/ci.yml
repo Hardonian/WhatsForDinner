@@ -63,6 +63,48 @@ jobs:
       - name: Run ${{ matrix.name }}
         run: ${{ matrix.command }}
 
+      - name: Test event ingestion authorization
+        if: matrix.name == 'Unit tests'
+        run: node --test supabase/functions/ingest-events/index.test.mjs supabase/functions/webhook-ingest/index.test.mjs
+
+  mobile-mvp:
+    name: Standalone mobile MVP
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: mobile-mvp/package-lock.json
+
+      - name: Install dependencies
+        working-directory: mobile-mvp
+        run: npm ci
+
+      - name: Lint, test, and build
+        working-directory: mobile-mvp
+        run: |
+          npm run lint
+          npm test
+          npm run build
+          node --test tests/service-worker.test.mjs
+          node tests/audit-dist.mjs
+
+      - name: Install browser for mobile checks
+        working-directory: mobile-mvp
+        run: npx playwright install --with-deps chromium
+
+      - name: Test mobile journeys and accessibility
+        working-directory: mobile-mvp
+        run: |
+          npm run test:e2e
+          npm run test:hearth
+
   build:
     name: Production build
     needs: quality

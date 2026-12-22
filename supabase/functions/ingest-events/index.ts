@@ -6,7 +6,6 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-// Minimal auth via header token or anon (if only client-side signals; tighten as needed)
 serve(async (req) => {
   // Handle CORS preflight
   if (req.method === 'OPTIONS') {
@@ -22,23 +21,42 @@ serve(async (req) => {
     return new Response("Method Not Allowed", { status: 405, headers: corsHeaders });
   }
 
-  const payload = await req.json().catch(() => ({}));
-  const { user_id, session_id, app = "web", type, path, meta } = payload || {};
+  const authorization = req.headers.get("authorization") ?? "";
+  const match = /^Bearer\s+(\S+)$/i.exec(authorization);
+  if (!match) {
+    return new Response(JSON.stringify({ error: "Authentication required" }), {
+      status: 401, headers: { ...corsHeaders, "content-type": "application/json" },
+    });
+  }
+  const { data: { user }, error: authError } = await supabase.auth.getUser(match[1]);
+  if (authError || !user) {
+    return new Response(JSON.stringify({ error: "Invalid session" }), {
+      status: 401, headers: { ...corsHeaders, "content-type": "application/json" },
+    });
+  }
 
-  if (!user_id || !type) {
+  const payload = await req.json().catch(() => ({}));
+  const { user_id: requestedUserId, session_id, app = "web", type, path, meta } = payload || {};
+
+  if (requestedUserId && requestedUserId !== user.id) {
+    return new Response(JSON.stringify({ error: "User ID does not match session" }), {
+      status: 403, headers: { ...corsHeaders, "content-type": "application/json" },
+    });
+  }
+  if (!type) {
     return new Response(
-      JSON.stringify({ error: "Missing required fields: user_id and type" }),
+      JSON.stringify({ error: "Missing required field: type" }),
       { status: 400, headers: { ...corsHeaders, "content-type": "application/json" } }
     );
   }
 
   const { error } = await supabase
     .from("events")
-    .insert({ user_id, session_id, app, type, path, meta });
+    .insert({ user_id: user.id, session_id, app, type, path, meta });
 
   if (error) {
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: "Failed to record event" }),
       { status: 500, headers: { ...corsHeaders, "content-type": "application/json" } }
     );
   }

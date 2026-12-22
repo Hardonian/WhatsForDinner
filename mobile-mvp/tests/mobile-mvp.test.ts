@@ -557,6 +557,8 @@ describe("6. Fail-closed allergen metadata & mock/live adapter 1:1 surface", () 
       { label: "undefined", allergies: undefined },
       { label: "single blank string", allergies: [""] },
       { label: "whitespace strings", allergies: ["   ", "\t"] },
+      { label: "valid and blank entries", allergies: ["milk", " "] },
+      { label: "inherited object property", allergies: ["constructor"] },
       { label: "non-string entry", allergies: [42] },
       { label: "null entry", allergies: [null] },
       { label: "no allergies field", allergies: undefined },

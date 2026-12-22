@@ -3,16 +3,33 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { timingSafeEqual } from "node:crypto";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-webhook-secret, x-webhook-source, x-webhook-id",
 };
 
 serve(async (req) => {
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
+  }
+  if (req.method !== "POST") {
+    return new Response("Method Not Allowed", { status: 405, headers: corsHeaders });
+  }
+
+  // The service role bypasses RLS, so the gateway's public client key alone
+  // must never authorize an insertion. Fail closed until a secret is configured.
+  const secret = Deno.env.get("WEBHOOK_INGEST_SECRET");
+  if (!secret) {
+    return new Response("Webhook ingestion is not configured", { status: 503, headers: corsHeaders });
+  }
+  const supplied = req.headers.get("x-webhook-secret") ?? "";
+  const expectedBytes = new TextEncoder().encode(secret);
+  const suppliedBytes = new TextEncoder().encode(supplied);
+  if (expectedBytes.length !== suppliedBytes.length || !timingSafeEqual(expectedBytes, suppliedBytes)) {
+    return new Response("Unauthorized", { status: 401, headers: corsHeaders });
   }
 
   try {
@@ -70,7 +87,7 @@ serve(async (req) => {
 
       if (fallbackError) {
         return new Response(
-          JSON.stringify({ error: "Failed to log webhook", details: fallbackError.message }),
+          JSON.stringify({ error: "Failed to log webhook" }),
           {
             status: 500,
             headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -94,9 +111,9 @@ serve(async (req) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       }
     );
-  } catch (error) {
+  } catch {
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: "Failed to log webhook" }),
       {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
