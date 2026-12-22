@@ -1,6 +1,13 @@
-project_id = "${SUPABASE_PROJECT_REF}"
+project_id = "WhatsForDinner"
+
 [api]
 enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
 [db]
-port = 6543
-shadow_port = 6544
+port = 54322
+shadow_port = 54320
+major_version = 17

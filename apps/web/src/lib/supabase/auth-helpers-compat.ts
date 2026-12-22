@@ -1,13 +1,15 @@
 import { createBrowserClient } from '@supabase/ssr';
-import { supabase } from './client';
+import { getSupabasePublishableKey, getSupabaseUrl, supabase } from './client';
 
 export function createClientComponentClient<T = any>(options?: any) {
-  if (typeof window !== 'undefined' && process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-    return createBrowserClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-      options
-    );
+  const url = getSupabaseUrl();
+  const key = getSupabasePublishableKey();
+  if (
+    typeof window !== 'undefined' &&
+    url !== 'https://placeholder.supabase.co' &&
+    key !== 'placeholder-anon-key'
+  ) {
+    return createBrowserClient(url, key, options);
   }
   return supabase as any;
 }
