@@ -25,23 +25,11 @@ export interface PaginatedResponse<T> {
     };
 }
 export declare const paginationSchema: z.ZodObject<{
-    page: z.ZodDefault<z.ZodNumber>;
-    limit: z.ZodDefault<z.ZodNumber>;
-}, "strip", z.ZodTypeAny, {
-    page: number;
-    limit: number;
-}, {
-    page?: number | undefined;
-    limit?: number | undefined;
-}>;
+    page: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+    limit: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+}, z.core.$strip>;
 export declare const dateRangeSchema: z.ZodObject<{
-    from: z.ZodOptional<z.ZodDate>;
-    to: z.ZodOptional<z.ZodDate>;
-}, "strip", z.ZodTypeAny, {
-    from?: Date | undefined;
-    to?: Date | undefined;
-}, {
-    from?: Date | undefined;
-    to?: Date | undefined;
-}>;
+    from: z.ZodOptional<z.ZodCoercedDate<unknown>>;
+    to: z.ZodOptional<z.ZodCoercedDate<unknown>>;
+}, z.core.$strip>;
 //# sourceMappingURL=types.d.ts.map

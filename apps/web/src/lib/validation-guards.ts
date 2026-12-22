@@ -38,7 +38,7 @@ export function validateInput<T>(
   } catch (error) {
     if (error instanceof z.ZodError) {
       const details: ErrorDetails = {
-        errors: error.errors.map((err) => ({
+        errors: error.issues.map((err) => ({
           path: err.path.join('.'),
           message: err.message,
           code: err.code,

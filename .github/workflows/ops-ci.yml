@@ -21,7 +21,7 @@ on:
 
 env:
   NODE_VERSION: '22'
-  PNPM_VERSION: 9
+  PNPM_VERSION: "11.28.5"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -41,6 +41,8 @@ jobs:
       
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
+        with:
+          version: 11.28.5
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -48,12 +50,12 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
       
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-      
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
       - name: Run synthetic monitor
         run: npx tsx tests/reality/synthetic-monitor.ts
         env:
@@ -78,6 +80,8 @@ jobs:
       
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
+        with:
+          version: 11.28.5
       
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -104,6 +108,8 @@ jobs:
       
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
+        with:
+          version: 11.28.5
       
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -131,6 +137,8 @@ jobs:
       
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
+        with:
+          version: 11.28.5
       
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -164,6 +172,8 @@ jobs:
       
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
+        with:
+          version: 11.28.5
       
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -191,6 +201,8 @@ jobs:
       
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
+        with:
+          version: 11.28.5
       
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

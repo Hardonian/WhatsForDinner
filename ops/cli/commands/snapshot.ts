@@ -5,7 +5,7 @@
 import { execSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
-import { secretsManager } from './secrets-manager-unified.mjs';
+import { secretsManager } from '../../../scripts/secrets-manager-unified.mjs';
 import { createComponentLogger } from '@whats-for-dinner/utils';
 
 const logger = createComponentLogger('snapshot-ts');
