@@ -24,6 +24,7 @@ import {
   mergeShoppingItems,
   recipeMatchesAllergen,
   scaleMissingItems,
+  type CatalogRecipe,
 } from "../src/domain/recipes.ts";
 import {
   STORAGE_KEYS,
@@ -514,5 +515,197 @@ describe("5. Full local data deletion (Delete All My Data)", () => {
       () => client.pantry(),
       (err: unknown) => err instanceof MobileError && err.status === 401,
     );
+  });
+});
+
+describe("6. Fail-closed allergen metadata & mock/live adapter 1:1 surface", () => {
+  const pantry: Ingredient[] = [
+    { id: 1, user_id: "u1", ingredient: "rice", quantity: 2 },
+    { id: 2, user_id: "u1", ingredient: "tomato", quantity: 2 },
+    { id: 3, user_id: "u1", ingredient: "lime", quantity: 2 },
+    { id: 4, user_id: "u1", ingredient: "olive oil", quantity: 1 },
+    { id: 5, user_id: "u1", ingredient: "garlic", quantity: 1 },
+    { id: 6, user_id: "u1", ingredient: "black beans", quantity: 1 },
+    { id: 7, user_id: "u1", ingredient: "avocado", quantity: 1 },
+    { id: 8, user_id: "u1", ingredient: "tortilla", quantity: 1 },
+    { id: 9, user_id: "u1", ingredient: "lemon", quantity: 1 },
+    { id: 10, user_id: "u1", ingredient: "chickpeas", quantity: 1 },
+  ];
+
+  const baseProfile: TasteProfile = {
+    user_id: "u1",
+    cuisines: [],
+    diet: "none",
+    allergies: [],
+    cook_time_minutes: 30,
+    updated_at: "2026-09-01T00:00:00.000Z",
+  };
+
+  // Sanity: this pantry + profile yields 3 picks so failures below are caused
+  // by the malformed allergen metadata, not by an empty eligible set.
+  it("has a healthy baseline selection under explicit empty allergies", () => {
+    const res = generateDinnerPicksLocal(pantry, baseProfile, {
+      cook_time_minutes: 30,
+    });
+    assert.equal(res.status, "ok");
+    assert.equal(res.picks.length, 3);
+  });
+
+  it("fails closed when allergen metadata is null, blank, non-string, or absent", () => {
+    const malformed: Array<{ label: string; allergies: unknown }> = [
+      { label: "null", allergies: null },
+      { label: "undefined", allergies: undefined },
+      { label: "single blank string", allergies: [""] },
+      { label: "whitespace strings", allergies: ["   ", "\t"] },
+      { label: "non-string entry", allergies: [42] },
+      { label: "null entry", allergies: [null] },
+      { label: "no allergies field", allergies: undefined },
+    ];
+    for (const item of malformed) {
+      const profile = {
+        ...baseProfile,
+        allergies: item.allergies,
+      } as unknown as TasteProfile;
+      const res = generateDinnerPicksLocal(pantry, profile, {
+        cook_time_minutes: 30,
+      });
+      assert.equal(
+        res.status,
+        "insufficient_matches",
+        `allergen metadata (${item.label}) must fail closed`,
+      );
+      assert.deepEqual(res.picks, []);
+    }
+  });
+
+  it("never surfaces a recipe whose allergen metadata is missing", () => {
+    const valid = RECIPE_CATALOG.filter((r) => r.allergens.length === 0).slice(0, 3);
+    assert.equal(valid.length, 3);
+
+    const missingAllergens = {
+      ...valid[0],
+      id: "missing-allergen-metadata",
+      title: "Mystery stew",
+      allergens: undefined,
+    } as unknown as CatalogRecipe;
+
+    // Even with no active allergies, a recipe with missing metadata is excluded.
+    const res = generateDinnerPicksLocal(
+      pantry,
+      baseProfile,
+      { cook_time_minutes: 60 },
+      undefined,
+      [...valid, missingAllergens],
+    );
+    assert.equal(res.status, "ok");
+    assert.equal(res.picks.length, 3);
+    assert.ok(res.picks.every((p) => p.id !== missingAllergens.id));
+
+    // It also does not count toward the 3-pick minimum: 2 valid + 1 malformed fails closed.
+    const short = generateDinnerPicksLocal(
+      pantry,
+      baseProfile,
+      { cook_time_minutes: 60 },
+      undefined,
+      [valid[0], valid[1], missingAllergens],
+    );
+    assert.equal(short.status, "insufficient_matches");
+    assert.deepEqual(short.picks, []);
+
+    // And matching against a specific allergen treats missing metadata as unsafe.
+    assert.equal(recipeMatchesAllergen(missingAllergens, "peanuts"), true);
+    assert.equal(recipeMatchesAllergen(missingAllergens, "dairy"), true);
+  });
+
+  it("exposes the same method surface on mock and live adapters (1:1 contract)", () => {
+    const functionKeys = (adapter: object) =>
+      Object.entries(adapter)
+        .filter(([, value]) => typeof value === "function")
+        .map(([key]) => key)
+        .sort();
+
+    const mock = createMockAdapter({
+      storage: createMemoryStorage(),
+      seedDemoData: true,
+    });
+    const live = createLiveAdapter({
+      url: "https://staging.supabase.co",
+      publishableKey: "sb_publishable_test_key",
+      accessToken: async () => "user-jwt-token",
+      fetchImpl: async () => {
+        throw new Error("network disabled in contract parity test");
+      },
+    });
+
+    assert.equal(mock.mode, "mock");
+    assert.equal(live.mode, "live");
+    assert.deepEqual(functionKeys(live), functionKeys(mock));
+    for (const key of functionKeys(mock)) {
+      assert.equal(typeof (mock as unknown as Record<string, unknown>)[key], "function");
+      assert.equal(typeof (live as unknown as Record<string, unknown>)[key], "function");
+    }
+  });
+
+  it("mock picks carry the same allergen metadata shape the live adapter requires", async () => {
+    const mock = createMockAdapter({
+      storage: createMemoryStorage(),
+      seedDemoData: true,
+    });
+    const res = await mock.picks({ cook_time_minutes: 30 });
+    assert.equal(res.status, "ok");
+    for (const pick of res.picks) {
+      assert.ok(Array.isArray(pick.allergen_flags));
+      assert.ok(pick.allergen_flags.every((flag) => typeof flag === "string"));
+      assert.ok(Array.isArray(pick.dietary_flags));
+    }
+  });
+
+  it("live adapter rejects picks that omit allergen metadata instead of showing them as safe", async () => {
+    const makeLive = (payload: unknown) =>
+      createLiveAdapter({
+        url: "https://staging.supabase.co",
+        publishableKey: "sb_publishable_test_key",
+        accessToken: async () => "user-jwt-token",
+        fetchImpl: async () =>
+          new Response(JSON.stringify(payload), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }),
+      });
+
+    const pickWithoutAllergens = {
+      id: "mystery-stew",
+      title: "Mystery stew",
+      ingredients: ["water"],
+      steps: ["Boil"],
+      cook_time_minutes: 20,
+      matched_ingredients: [],
+      missing_items: [],
+      dietary_flags: [],
+    };
+    const malformed = {
+      status: "ok",
+      picks: [pickWithoutAllergens, pickWithoutAllergens, pickWithoutAllergens],
+    };
+
+    await assert.rejects(
+      () => makeLive(malformed).picks({ cook_time_minutes: 30 }),
+      (err: unknown) => err instanceof MobileError && err.status === 502,
+    );
+
+    const validPick = { ...pickWithoutAllergens, allergen_flags: ["milk"] };
+    const okRes = await makeLive({
+      status: "ok",
+      picks: [validPick, validPick, validPick],
+    }).picks({ cook_time_minutes: 30 });
+    assert.equal(okRes.status, "ok");
+    assert.equal(okRes.picks.length, 3);
+
+    const emptyRes = await makeLive({
+      status: "insufficient_matches",
+      picks: [],
+    }).picks({ cook_time_minutes: 30 });
+    assert.equal(emptyRes.status, "insufficient_matches");
+    assert.deepEqual(emptyRes.picks, []);
   });
 });

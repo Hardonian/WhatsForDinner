@@ -19,6 +19,42 @@ import {
   type MobileDataAdapter,
 } from "./types.ts";
 
+/**
+ * A live picks response is only usable when every pick carries explicit
+ * allergen metadata (and dietary flags) as string arrays. A pick without
+ * `allergen_flags` is rejected rather than rendered as if it had no allergens.
+ */
+function assertUsablePicksResponse(
+  response: GenerateDinnerPicksResponse,
+): GenerateDinnerPicksResponse {
+  if (!response || (response.status !== "ok" && response.status !== "insufficient_matches")) {
+    throw new MobileError(502, "Malformed generate_dinner_picks response");
+  }
+  if (response.status === "insufficient_matches") {
+    if (!Array.isArray(response.picks) || response.picks.length !== 0) {
+      throw new MobileError(502, "Malformed insufficient_matches response");
+    }
+    return response;
+  }
+  if (!Array.isArray(response.picks) || response.picks.length !== 3) {
+    throw new MobileError(502, "generate_dinner_picks must return exactly 3 picks");
+  }
+  for (const pick of response.picks) {
+    if (
+      !pick ||
+      !Array.isArray(pick.allergen_flags) ||
+      pick.allergen_flags.some((flag) => typeof flag !== "string") ||
+      !Array.isArray(pick.dietary_flags)
+    ) {
+      throw new MobileError(
+        502,
+        "Pick is missing allergen metadata; refusing to treat it as safe",
+      );
+    }
+  }
+  return response;
+}
+
 export interface LiveAdapterOptions {
   url: string;
   publishableKey: string;
@@ -123,11 +159,13 @@ export function createLiveAdapter(
       return call<Ingredient[]>("/functions/v1/scan-pantry/confirm", "POST", rows);
     },
 
-    picks: (input: GenerateDinnerPicksRequest) =>
-      call<GenerateDinnerPicksResponse>(
-        "/functions/v1/generate_dinner_picks",
-        "POST",
-        input,
+    picks: async (input: GenerateDinnerPicksRequest) =>
+      assertUsablePicksResponse(
+        await call<GenerateDinnerPicksResponse>(
+          "/functions/v1/generate_dinner_picks",
+          "POST",
+          input,
+        ),
       ),
 
     lists: () => call<ShoppingList[]>(shoppingBase, "GET", undefined),

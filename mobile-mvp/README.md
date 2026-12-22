@@ -2,6 +2,12 @@
 
 Standalone, mobile-first React + TypeScript + Vite + Tailwind PWA / Capacitor-ready shell for **What's For Dinner: Hearthline** (Living Counter Pantry with **Braise**, Tonight's 3 Picks, **Dinner Duel**, **Mystery Basket**, Focus Cook Mode, Shopping List, and **Flavor Passport**) implementing the wire contract from `docs/mobile_mvp/MVP_API_CONTRACT.md`, `docs/mobile_mvp/types.ts`, and `docs/mobile_mvp/AI_STUDIO_HANDOFF.md`.
 
+> **Allergen safety:** Ingredient matching does **not** guarantee cross-contact
+> safety. The app filters recipes by allergen flags and ingredient names and
+> fails closed when allergen metadata is missing, unrecognized, or blank — but
+> it cannot see shared fryers, packaging warnings, or "may contain" labels.
+> Check labels and shared equipment before cooking.
+
 ## Quick Start (Offline Prototype Mode — Default)
 
 ```bash

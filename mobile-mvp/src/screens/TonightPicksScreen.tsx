@@ -157,6 +157,10 @@ export function TonightPicksScreen({
             </button>
           )}
         </div>
+        <p className="mt-2 text-[11px] leading-relaxed text-muted">
+          Ingredient matching does not guarantee cross-contact safety. Check
+          labels and shared equipment before cooking.
+        </p>
       </section>
 
       {/* Loading State */}
