@@ -274,14 +274,14 @@ function printReport(results: RLSResults) {
   
   results.results.forEach((result, index) => {
     const status = result.passed ? '✅' : '❌';
-    logger.info('${status} Test ${index + 1}: ${result.name}');
+    logger.info(`${status} Test ${index + 1}: ${result.name}`);
         
     if (result.details) {
-      logger.info('  Details: ${result.details}');
+      logger.info(`  Details: ${result.details}`);
     }
     
     if (result.error) {
-      logger.info('  Error: ${result.error}');
+      logger.info(`  Error: ${result.error}`);
     }
   });
 
