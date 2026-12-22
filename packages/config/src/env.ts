@@ -72,6 +72,16 @@ const envSchema = z.object({
   SENDGRID_FROM_NAME: z.string().optional(),
   KLAVIYO_API_KEY: z.string().optional(),
   KLAVIYO_LIST_ID: z.string().optional(),
+  RESEND_API_KEY: z.string().optional(),
+  NEXT_PUBLIC_MIXPANEL_TOKEN: z.string().optional(),
+  NEXT_PUBLIC_GA_MEASUREMENT_ID: z.string().optional(),
+  NEXT_PUBLIC_AMPLITUDE_API_KEY: z.string().optional(),
+  KPI_ALERT_EMAILS: z.string().optional(),
+  NEXT_PUBLIC_SENTRY_ENABLED: z.string().transform(val => val === 'true').default('false'),
+  ENABLE_SENTRY: z.string().transform(val => val === 'true').default('false'),
+  ENCRYPTION_KEY: z.string().min(32).optional(),
+  NEXT_PUBLIC_GOOGLE_FIT_CLIENT_ID: z.string().optional(),
+  GOOGLE_FIT_CLIENT_SECRET: z.string().optional(),
   
   // Deep links
   BRANCH_OR_DEEPLINK_BASE: z.string().url().optional(),

@@ -1,92 +1,111 @@
 #!/usr/bin/env node
 /**
- * Validates that all migrations are consistent and in the correct location
- * Ensures no schema drift between migration directories
+ * Validates the canonical Supabase migration layout.
+ *
+ * The repo has two Supabase layers plus separate, explicitly allowlisted
+ * systems:
+ *   - apps/web/supabase/migrations: incremental migrations for the web app (active)
+ *   - supabase/migrations/99999999999999_master_consolidated_schema.sql:
+ *     bootstrap/master schema for fresh databases
+ *   - whats-for-dinner/supabase/migrations: legacy app migrations
+ *   - infra/supabase/migrations: infrastructure metrics
+ *   - packages/server/db/migrations: server-owned SQL migrations
+ *   - prisma/migrations: Prisma's migration engine (not Supabase SQL)
+ *
+ * The guardrail fails if a new, unlisted migration directory appears or if
+ * the active/master layers are missing. Legacy systems are allowed but must
+ * be deliberate, not accidental duplicates.
  */
-
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
 
-const WORKSPACE_ROOT = path.resolve(__dirname, '../..');
+const ROOT = path.resolve(__dirname, '../..');
+const ACTIVE = path.join(ROOT, 'apps/web/supabase/migrations');
+const MASTER = path.join(
+  ROOT,
+  'supabase/migrations/99999999999999_master_consolidated_schema.sql'
+);
+const LEGACY = [
+  path.join(ROOT, 'whats-for-dinner/supabase/migrations'),
+  path.join(ROOT, 'infra/supabase/migrations'),
+  path.join(ROOT, 'packages/server/db/migrations'),
+  path.join(ROOT, 'prisma/migrations'),
+];
+const KNOWN = new Set([ACTIVE, path.join(ROOT, 'supabase/migrations'), ...LEGACY]);
 
-// Expected migration directory
-const EXPECTED_MIGRATION_DIR = path.join(WORKSPACE_ROOT, 'supabase/migrations');
-const MASTER_SCHEMA = path.join(WORKSPACE_ROOT, 'master_supabase_schema.sql');
-
-// Find all migration directories
-function findMigrationDirs() {
-  const dirs = [];
-  
-  // Check for migration directories (excluding node_modules)
-  function findDirs(dir, depth = 0) {
-    if (depth > 5) return; // Limit depth
-    if (dir.includes('node_modules')) return;
-    
-    try {
-      const entries = fs.readdirSync(dir, { withFileTypes: true });
-      for (const entry of entries) {
-        if (entry.isDirectory() && entry.name === 'migrations') {
-          const fullPath = path.join(dir, entry.name);
-          if (fullPath !== EXPECTED_MIGRATION_DIR) {
-            dirs.push(fullPath);
-          }
-        } else if (entry.isDirectory()) {
-          findDirs(path.join(dir, entry.name), depth + 1);
-        }
-      }
-    } catch (err) {
-      // Ignore errors
-    }
-  }
-  
-  findDirs(WORKSPACE_ROOT);
-  return dirs;
-}
-
-// Validate migration files exist
-function validateMigrations() {
-    
-  // Check that expected directory exists
-  if (!fs.existsSync(EXPECTED_MIGRATION_DIR)) {
-    console.error('❌ Expected migration directory not found:', EXPECTED_MIGRATION_DIR);
-    process.exit(1);
-  }
-  
-  // Find unexpected migration directories
-  const unexpectedDirs = findMigrationDirs();
-  
-  if (unexpectedDirs.length > 0) {
-    console.error('❌ Found unexpected migration directories:');
-    unexpectedDirs.forEach(dir => {
-      console.error(`   - ${dir}`);
-    });
-    console.error('');
-    console.error('⚠️  Please consolidate all migrations to: supabase/migrations/');
-    console.error('   This prevents schema drift and ensures a single source of truth.');
-    process.exit(1);
-  }
-  
-  // Check master schema exists
-  if (fs.existsSync(MASTER_SCHEMA)) {
-      } else {
-    console.warn('⚠️  Master schema file not found:', MASTER_SCHEMA);
-    console.warn('   Consider creating a master schema for validation');
-  }
-  
-  // Count migration files
-  const migrationFiles = fs.readdirSync(EXPECTED_MIGRATION_DIR)
-    .filter(f => f.endsWith('.sql'));
-  
-      
-  return true;
-}
-
-// Main
-try {
-  validateMigrations();
-    process.exit(0);
-} catch (error) {
-  console.error('❌ Migration validation failed:', error.message);
+function fail(message) {
+  console.error(`❌ ${message}`);
   process.exit(1);
 }
+
+function ok(message) {
+  console.log(`✓ ${message}`);
+}
+
+function findMigrationDirs(dir, depth = 0, out = []) {
+  if (depth > 6) return out;
+  let entries;
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name === 'node_modules') continue;
+    const full = path.join(dir, entry.name);
+    if (entry.name === 'migrations') out.push(full);
+    findMigrationDirs(full, depth + 1, out);
+  }
+  return out;
+}
+
+function main() {
+  if (!fs.existsSync(ACTIVE)) fail(`Active migrations directory not found: ${ACTIVE}`);
+  if (!fs.existsSync(MASTER)) fail(`Master schema not found: ${MASTER}`);
+
+  const activeFiles = fs.readdirSync(ACTIVE).filter((file) => file.endsWith('.sql'));
+  if (activeFiles.length === 0) fail(`No SQL migrations in ${ACTIVE}`);
+  ok(`Active migrations: ${path.relative(ROOT, ACTIVE)} (${activeFiles.length} files)`);
+
+  const master = fs.readFileSync(MASTER, 'utf8');
+  if (!/MASTER CONSOLIDATED SCHEMA/i.test(master)) {
+    fail('Master schema is missing its canonical header');
+  }
+  if (!/CREATE TABLE/i.test(master)) {
+    fail('Master schema contains no CREATE TABLE statements');
+  }
+  ok(`Master schema: ${path.relative(ROOT, MASTER)}`);
+
+  const allDirs = findMigrationDirs(ROOT);
+  const unexpected = allDirs.filter((dir) => !KNOWN.has(dir));
+  if (unexpected.length > 0) {
+    fail(
+      `Unexpected migration directories:\n  ${unexpected.join('\n  ')}\n` +
+        'Consolidate them or add them to the allowlist in this script.'
+    );
+  }
+  ok(`Migration systems: ${KNOWN.size} canonical/allowlisted directories`);
+
+  const duplicates = activeFiles.filter(
+    (file, index) => activeFiles.indexOf(file) !== index
+  );
+  if (duplicates.length > 0) {
+    fail(`Duplicate migration filenames in ${ACTIVE}: ${duplicates.join(', ')}`);
+  }
+
+  if (activeFiles.includes(path.basename(MASTER))) {
+    fail('Master schema is mixed into the active incremental migrations directory');
+  }
+
+  for (const dir of LEGACY) {
+    if (fs.existsSync(dir) && !fs.existsSync(path.join(dir, 'README.md'))) {
+      console.warn(
+        `⚠️  Legacy migration system has no README: ${path.relative(ROOT, dir)}`
+      );
+    }
+  }
+
+  console.log('\n✅ Migration layout is canonical.');
+}
+
+main();

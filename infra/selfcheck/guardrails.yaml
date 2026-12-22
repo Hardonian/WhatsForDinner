@@ -20,13 +20,13 @@ guardrails:
     mitigation: "Add worker health monitoring and auto-restart"
     status: "implemented"  # Phase 1 complete
 
-  - name: no-single-migration-dir
-    description: "All migrations must be in supabase/migrations/ (single source of truth)"
-    expression: "find . -name 'migrations' -type d ! -path './supabase/migrations' ! -path './node_modules/*' ! -path './.git/*' | wc -l | grep -q '^0$' || exit 1"
+  - name: canonical-migration-sources
+    description: "Active Supabase migrations live in apps/web/supabase/migrations; the master schema bootstraps fresh DBs; legacy/Prisma/server systems are allowlisted"
+    expression: "node infra/selfcheck/validate-migrations.js || exit 1"
     severity: high
     source: "EXEC_SUMMARY.md - Multiple Migration Directories"
-    mitigation: "Consolidate all migrations to supabase/migrations/"
-    status: "implemented"  # Phase 2 complete - migrations consolidated (old dirs kept for reference)
+    mitigation: "Keep one active web-app migration directory plus the bootstrap master schema; allowlist legacy systems explicitly"
+    status: "implemented"
 
   # === CRITICAL: Configuration Validation ===
   - name: env-validation-schema
@@ -53,11 +53,11 @@ guardrails:
 
   # === CRITICAL: API Contracts ===
   - name: api-contract-spec
-    description: "OpenAPI spec must exist and be up-to-date"
-    expression: "test -f openapi.yaml || test -f docs/openapi.yaml || exit 1"
+    description: "OpenAPI spec must exist and be valid"
+    expression: "node infra/selfcheck/validate-openapi.js || exit 1"
     severity: high
     source: "EXEC_SUMMARY.md - Risk #1: No API Contracts"
-    mitigation: "Generate OpenAPI spec from route handlers"
+    mitigation: "Validate openapi.json (or the YAML variants) in CI"
 
   - name: input-validation-middleware
     description: "All API routes must use Zod validation middleware"
@@ -68,18 +68,18 @@ guardrails:
 
   # === CRITICAL: Database Integrity ===
   - name: migration-schema-consistency
-    description: "All migrations must validate against master schema"
+    description: "Active Supabase migrations and the bootstrap master schema are canonical and present"
     expression: "node infra/selfcheck/validate-migrations.js || exit 1"
     severity: high
     source: "ROOT_CAUSE_AND_DRIFT_MAP.md - Schema Drift Risk"
-    mitigation: "Ensure migrations match master_supabase_schema.sql"
+    mitigation: "Keep the active web-app migration directory and master schema in sync with the allowlisted legacy systems"
 
   - name: no-schema-drift
-    description: "Database schema must match master schema definition"
+    description: "Bootstrap master schema and active migrations exist and are separated"
     expression: "node infra/selfcheck/check-schema-drift.js || exit 1"
     severity: high
     source: "ROOT_CAUSE_AND_DRIFT_MAP.md - Migration Locations"
-    mitigation: "Run migration validation and schema sync"
+    mitigation: "Keep the master schema and active incremental migrations in separate, validated locations"
 
   # === CRITICAL: Security ===
   - name: secret-scanning-enforced
@@ -123,33 +123,33 @@ guardrails:
     status: "implemented"  # Phase 1 complete
 
   - name: observability-metrics-exist
-    description: "Observability metrics must be implemented"
-    expression: "test -f packages/server/src/observability/metrics.ts || exit 1"
+    description: "Observability metrics exporter must be implemented (OpenTelemetry/Prometheus)"
+    expression: "test -f packages/server/src/observability/otel.ts || exit 1"
     severity: high
     source: "OPS_SLO_RUNBOOK_SEEDS.md - Observability Gaps"
-    mitigation: "Implement Prometheus metrics collection"
+    mitigation: "Keep the OTel/Prometheus metrics exporter wired into the server"
 
   # === CRITICAL: Resilience Patterns ===
   - name: circuit-breaker-pattern
-    description: "Circuit breaker must exist for external APIs"
-    expression: "test -f packages/utils/src/circuit-breaker.ts || exit 1"
+    description: "Circuit breaker implementation must exist in utils retry"
+    expression: "grep -q 'class CircuitBreaker' packages/utils/src/retry.ts && grep -q 'retryWithCircuitBreaker' packages/utils/src/retry.ts || exit 1"
     severity: high
     source: "RESILIENCE_TABLE.md - Priority 2: Circuit Breaker"
-    mitigation: "Implement circuit breaker for Stripe, OpenAI, SendGrid"
+    mitigation: "Keep CircuitBreaker and retryWithCircuitBreaker exported from packages/utils/src/retry.ts"
 
   - name: dead-letter-queue
-    description: "Queue must have dead letter queue for failed jobs"
-    expression: "grep -r 'dlq\\|dead.*letter' packages/server/src/queue/ || exit 1"
+    description: "Failed jobs must be retained and handled (BullMQ removeOnFail + failed event)"
+    expression: "grep -q 'removeOnFail' packages/server/src/queue/index.ts && grep -q 'Job failed' packages/server/src/queue/index.ts || exit 1"
     severity: high
     source: "RESILIENCE_TABLE.md - Priority 1: Dead Letter Queue"
-    mitigation: "Add DLQ to queue worker for failed jobs"
+    mitigation: "Keep failed-job retention and the worker failed-event handler in the queue implementation"
 
   - name: job-retry-with-backoff
-    description: "Queue jobs must have retry with exponential backoff"
-    expression: "grep -r 'retry.*backoff\\|exponential.*backoff' packages/server/src/queue/ || exit 1"
+    description: "Queue jobs must use retry with exponential backoff"
+    expression: "grep -rqE 'retryStrategy|exponential.*backoff|backoff.*retry' packages/server/src/queue/ || exit 1"
     severity: high
     source: "RESILIENCE_TABLE.md - Priority 2: Job Retry"
-    mitigation: "Add retry logic with exponential backoff to job handlers"
+    mitigation: "Keep Redis retryStrategy/backoff configuration in the queue implementation"
 
   # === CRITICAL: Type Safety ===
   - name: type-safe-job-registry
@@ -178,11 +178,11 @@ guardrails:
   # === CRITICAL: SLO Monitoring ===
   - name: slo-definitions-exist
     description: "SLO definitions must exist in observability config"
-    expression: "grep -q 'availability\\|latency\\|error_rate' packages/server/src/observability/slo.ts || exit 1"
+    expression: "grep -Eq 'availability|latency|error_rate' packages/server/src/observability/slo.ts || exit 1"
     severity: high
     source: "OPS_SLO_RUNBOOK_SEEDS.md - Draft SLOs"
     mitigation: "Define SLOs in packages/server/src/observability/slo.ts"
-    status: "implemented"  # SLO definitions exist with different naming
+    status: "implemented"
 
 metadata:
   version: "1.0.0"

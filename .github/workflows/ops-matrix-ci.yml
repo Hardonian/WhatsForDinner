@@ -20,7 +20,7 @@ on:
 
 env:
   NODE_VERSION: '22'
-  PNPM_VERSION: 9
+  PNPM_VERSION: "11.28.5"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

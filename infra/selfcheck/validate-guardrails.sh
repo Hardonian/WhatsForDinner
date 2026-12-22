@@ -17,6 +17,25 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m' # No Color
 
+# Strip a YAML inline comment and one matching pair of surrounding quotes.
+# Guardrail expressions are double-quoted and status/description fields carry
+# trailing comments; the old regex kept both, so eval() saw a literal trailing
+# quote and every check failed.
+clean_yaml_scalar() {
+    local v="$1"
+    if [[ "$v" == *" #"* ]]; then
+        v="${v%% #*}"
+    fi
+    v="${v#"${v%%[![:space:]]*}"}"
+    v="${v%"${v##*[![:space:]]}"}"
+    if [[ ${#v} -ge 2 && "${v:0:1}" == '"' && "${v: -1}" == '"' ]]; then
+        v="${v:1:${#v}-2}"
+    elif [[ ${#v} -ge 2 && "${v:0:1}" == "'" && "${v: -1}" == "'" ]]; then
+        v="${v:1:${#v}-2}"
+    fi
+    printf '%s' "$v"
+}
+
 log_info() {
     echo -e "${GREEN}[INFO]${NC} $1"
 }
@@ -70,23 +89,23 @@ parse_guardrails() {
             fi
             
             # Extract expression
-            if [[ "$line" =~ ^[[:space:]]*expression:[[:space:]]*[\"']?(.+)[\"']?$ ]]; then
-                current_expression="${BASH_REMATCH[1]}"
+            if [[ "$line" =~ ^[[:space:]]*expression:[[:space:]]*(.+)$ ]]; then
+                current_expression="$(clean_yaml_scalar "${BASH_REMATCH[1]}")"
             fi
             
             # Extract severity
-            if [[ "$line" =~ ^[[:space:]]*severity:[[:space:]]*(.+) ]]; then
-                current_severity="${BASH_REMATCH[1]}"
+            if [[ "$line" =~ ^[[:space:]]*severity:[[:space:]]*(.+)$ ]]; then
+                current_severity="$(clean_yaml_scalar "${BASH_REMATCH[1]}")"
             fi
             
             # Extract description
-            if [[ "$line" =~ ^[[:space:]]*description:[[:space:]]*[\"']?(.+)[\"']?$ ]]; then
-                current_description="${BASH_REMATCH[1]}"
+            if [[ "$line" =~ ^[[:space:]]*description:[[:space:]]*(.+)$ ]]; then
+                current_description="$(clean_yaml_scalar "${BASH_REMATCH[1]}")"
             fi
             
             # Extract status
-            if [[ "$line" =~ ^[[:space:]]*status:[[:space:]]*[\"']?(.+)[\"']?$ ]]; then
-                current_status="${BASH_REMATCH[1]}"
+            if [[ "$line" =~ ^[[:space:]]*status:[[:space:]]*(.+)$ ]]; then
+                current_status="$(clean_yaml_scalar "${BASH_REMATCH[1]}")"
             fi
         fi
     done < "$GUARDRAILS_FILE"
@@ -123,7 +142,7 @@ validate_guardrail() {
     cd "${SCRIPT_DIR}/../.." || exit 1
     
     # Execute the expression (safely)
-    if eval "$expression" > /dev/null 2>&1; then
+    if ( eval "$expression" ) > /dev/null 2>&1; then
         PASSED_GUARDRAILS+=("$name")
         log_info "  ✓ PASSED: $description"
     else

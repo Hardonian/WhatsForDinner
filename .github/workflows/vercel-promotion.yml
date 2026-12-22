@@ -19,7 +19,7 @@ on:
 
 env:
   NODE_VERSION: '22'
-  PNPM_VERSION: 9
+  PNPM_VERSION: "11.28.5"
   PRISMA_CLIENT_ENGINE_TYPE: 'wasm'
 
 concurrency:
@@ -44,6 +44,8 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
+        with:
+          version: 11.28.5
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -53,6 +55,8 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
+        with:
+          version: 11.28.5
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -99,6 +103,8 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
+        with:
+          version: 11.28.5
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

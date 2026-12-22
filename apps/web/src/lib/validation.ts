@@ -26,7 +26,7 @@ export const loginSchema = z.object({
 
 export const updateUserSchema = z.object({
   name: z.string().min(1).max(100).optional(),
-  preferences: z.record(z.any()).optional(),
+  preferences: z.record(z.string(), z.any()).optional(),
 });
 
 // Recipe schemas
@@ -107,7 +107,7 @@ export const paginationSchema = z.object({
 // Search schemas
 export const searchSchema = z.object({
   query: z.string().min(1, 'Search query is required').max(200, 'Query too long'),
-  filters: z.record(z.any()).optional(),
+  filters: z.record(z.string(), z.any()).optional(),
 });
 
 /**
@@ -129,7 +129,7 @@ export async function validateRequest<T>(
           JSON.stringify({
             error: 'Validation Error',
             message: 'Invalid request data',
-            details: error.errors.map((e) => ({
+            details: error.issues.map((e) => ({
               path: e.path.join('.'),
               message: e.message,
             })),
@@ -182,7 +182,7 @@ export function validateQuery<T>(
           JSON.stringify({
             error: 'Validation Error',
             message: 'Invalid query parameters',
-            details: error.errors.map((e) => ({
+            details: error.issues.map((e) => ({
               path: e.path.join('.'),
               message: e.message,
             })),

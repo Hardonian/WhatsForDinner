@@ -29,7 +29,7 @@ export declare function getQueueMetrics(): Promise<{
     recentJobs: {
         id: string | undefined;
         name: string;
-        state: "unknown" | import("bullmq").JobState;
+        state: import("bullmq").JobState | "unknown";
         progress: import("bullmq").JobProgress;
         createdAt: number;
     }[];

@@ -183,18 +183,18 @@ async function main() {
   const passed = checks.filter(c => c.passed).length;
   const total = checks.length;
 
-  logger.info('\nCompliance Check Results: ${passed}/${total} passed');
+  logger.info(`\nCompliance Check Results: ${passed}/${total} passed`);
   
   for (const check of checks) {
     const icon = check.passed ? '✅' : '❌';
     const status = check.passed ? 'PASS' : 'FAIL';
-    logger.info('${icon} ${check.name}: ${status}');
+    logger.info(`${icon} ${check.name}: ${status}`);
   }
 
   logger.info('');
   
   if (passed < total) {
-    logger.error('\n? Some compliance checks failed');
+    logger.error('\n✖ Some compliance checks failed');
     process.exit(1);
   } else {
     logger.info('\n✅ All compliance checks passed');

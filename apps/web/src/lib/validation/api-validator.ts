@@ -38,7 +38,7 @@ export async function validateQuery<T extends z.ZodType>(
   } catch (error) {
     if (error instanceof z.ZodError) {
       throw new ValidationError('Invalid query parameters', {
-        errors: error.errors,
+        errors: error.issues,
         field: 'query',
       });
     }
@@ -59,7 +59,7 @@ export async function validateBody<T extends z.ZodType>(
   } catch (error) {
     if (error instanceof z.ZodError) {
       throw new ValidationError('Invalid request body', {
-        errors: error.errors,
+        errors: error.issues,
         field: 'body',
       });
     }
