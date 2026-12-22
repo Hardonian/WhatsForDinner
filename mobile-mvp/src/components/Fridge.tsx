@@ -1,7 +1,18 @@
-import { ChevronDown, Pin, ShoppingBasket, X } from "lucide-react";
+import { ChevronDown, Pin, Plus, ShoppingBasket, X } from "lucide-react";
 import { useState } from "react";
-import { days, type Playbox, type Update } from "../domain/hearth";
-import type { DinnerPick } from "../contracts/types";
+import {
+  days,
+  FRIDGE_EXPIRY_LABEL,
+  type FridgeExpiryBucket,
+  type FridgeItem,
+  type Playbox,
+  type Update,
+} from "../domain/hearth";
+import { ingredientNamesMatch } from "../domain/recipes";
+import type { DinnerPick, Ingredient } from "../contracts/types";
+
+const EXPIRY_BUCKETS: FridgeExpiryBucket[] = ["today", "2days", "week"];
+const FALLBACK_QUICK_ITEMS = ["tomato", "spinach", "lime", "avocado", "carrot", "potato"];
 
 export function PinMeal({
   pick,
@@ -53,22 +64,152 @@ export function PinMeal({
 
 export function Fridge({
   pins,
+  fridgeItems,
+  pantry,
   update,
   sync,
+  onAddFridgeItem,
+  onRemoveFridgeItem,
+  onCycleFridgeExpiry,
 }: {
   pins: Playbox["pins"];
+  fridgeItems: FridgeItem[];
+  pantry: Ingredient[];
   update: Update;
   sync: () => Promise<string>;
+  onAddFridgeItem: (name: string, expiry: FridgeExpiryBucket) => void;
+  onRemoveFridgeItem: (item: FridgeItem) => void;
+  onCycleFridgeExpiry: (item: FridgeItem) => void;
 }) {
   const [status, setStatus] = useState("");
   const [pending, setPending] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [bucket, setBucket] = useState<FridgeExpiryBucket>("2days");
+
   const count = Object.keys(pins).length;
+  const quickSuggestions = [
+    ...pantry
+      .filter((row) => (row.quantity ?? 0) > 0)
+      .map((row) => row.ingredient),
+    ...FALLBACK_QUICK_ITEMS,
+  ]
+    .filter(
+      (name, idx, arr) =>
+        arr.findIndex((other) => ingredientNamesMatch(other, name)) === idx &&
+        !fridgeItems.some((item) => ingredientNamesMatch(item.name, name)),
+    )
+    .slice(0, 6);
+
+  const submitDraft = () => {
+    const clean = draft.trim();
+    if (!clean) return;
+    onAddFridgeItem(clean, bucket);
+    setDraft("");
+  };
+
   return (
     <details className="fridge">
       <summary>
-        <Pin size={18} /> Fridge Board <span>{count} / 7</span>
+        <Pin size={18} /> Fridge Board{" "}
+        <span>
+          {count} / 7
+          {fridgeItems.length > 0 ? ` · ${fridgeItems.length} expiring` : ""}
+        </span>
         <ChevronDown size={17} />
       </summary>
+
+      {/* 7-Day Expiring Items -> 5 PM Pick Nudge */}
+      <div className="fridge-expiring">
+        <div className="between">
+          <small>Expiring soon (nudges 5 PM pick)</small>
+          <div className="expiry-picker" role="group" aria-label="Expiry window">
+            {EXPIRY_BUCKETS.map((opt) => (
+              <button
+                key={opt}
+                type="button"
+                aria-pressed={bucket === opt}
+                onClick={() => setBucket(opt)}
+                className="expiry-chip"
+                data-expiry={opt}
+              >
+                <i className="expiry-dot" aria-hidden="true" />
+                {FRIDGE_EXPIRY_LABEL[opt]}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="fridge-add-row">
+          <input
+            type="text"
+            value={draft}
+            maxLength={32}
+            placeholder="Tap to add expiring item (e.g. spinach)"
+            aria-label="Add expiring fridge item"
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                submitDraft();
+              }
+            }}
+          />
+          <button
+            type="button"
+            className="secondary fridge-add-btn"
+            onClick={submitDraft}
+            disabled={!draft.trim()}
+            aria-label="Add expiring item"
+          >
+            <Plus size={16} /> Add
+          </button>
+        </div>
+
+        {quickSuggestions.length > 0 && (
+          <div className="fridge-quick" aria-label="Quick add expiring items">
+            {quickSuggestions.map((name) => (
+              <button
+                key={name}
+                type="button"
+                className="fridge-quick-chip"
+                onClick={() => onAddFridgeItem(name, bucket)}
+              >
+                + {name}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {fridgeItems.length > 0 && (
+          <ul className="fridge-expiring-list" aria-label="Expiring fridge items">
+            {fridgeItems.map((item) => (
+              <li key={item.id} className="fridge-expiring-row">
+                <button
+                  type="button"
+                  className="expiry-chip"
+                  data-expiry={item.expiry}
+                  aria-label={`Change expiry for ${item.name} (${FRIDGE_EXPIRY_LABEL[item.expiry]})`}
+                  onClick={() => onCycleFridgeExpiry(item)}
+                >
+                  <i className="expiry-dot" aria-hidden="true" />
+                  {FRIDGE_EXPIRY_LABEL[item.expiry]}
+                </button>
+                <span className="capitalize font-medium">{item.name}</span>
+                <button
+                  type="button"
+                  className="fridge-remove-btn"
+                  aria-label={`Remove expiring ${item.name}`}
+                  onClick={() => onRemoveFridgeItem(item)}
+                >
+                  <X size={16} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* 7-Day Meal Pin Ribbon */}
       <div className="ribbon">
         {days.map((day) => (
           <span key={day} className={pins[day] ? "pinned" : ""}>

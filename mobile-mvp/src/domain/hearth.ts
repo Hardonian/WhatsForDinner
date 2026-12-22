@@ -1,5 +1,7 @@
 import type {
   DinnerPick,
+  DinnerPicks,
+  GenerateDinnerPicksResponse,
   ShoppingItem,
   Ingredient,
   TasteProfile,
@@ -49,10 +51,32 @@ export interface Plating {
   garnish: number;
   mood: number;
 }
+export type FridgeExpiryBucket = "today" | "2days" | "week";
+
+export interface FridgeItem {
+  id: string;
+  name: string;
+  expiry: FridgeExpiryBucket;
+  addedAt: string;
+}
+
+export const FRIDGE_EXPIRY_WEIGHT: Record<FridgeExpiryBucket, number> = {
+  today: 8,
+  "2days": 4.5,
+  week: 2,
+};
+
+export const FRIDGE_EXPIRY_LABEL: Record<FridgeExpiryBucket, string> = {
+  today: "Today",
+  "2days": "2 days",
+  week: "Week",
+};
+
 export interface Playbox {
   cards: FlavorCard[];
   players: number;
   pins: Record<string, DinnerPick>;
+  fridgeItems: FridgeItem[];
   favorites: DinnerPick[];
   plating: Plating;
   theme: "light" | "dark" | "system";
@@ -76,6 +100,7 @@ export const initial: Playbox = {
   ),
   players: 2,
   pins: {},
+  fridgeItems: [],
   favorites: [],
   plating: { glaze: 0, garnish: 0, mood: 0 },
   theme: "light",
@@ -123,6 +148,30 @@ export function readPlaybox(storage = getDefaultStorage()): Playbox {
         }));
     }
     if (!saved.pins || typeof saved.pins !== "object") saved.pins = {};
+    saved.fridgeItems = Array.isArray(data.fridgeItems)
+      ? data.fridgeItems
+          .filter(
+            (item: unknown): item is FridgeItem =>
+              Boolean(item) &&
+              typeof (item as FridgeItem).id === "string" &&
+              typeof (item as FridgeItem).name === "string" &&
+              (item as FridgeItem).name.trim().length > 0,
+          )
+          .map((item: FridgeItem) => ({
+            id: item.id,
+            name: item.name.trim(),
+            expiry:
+              item.expiry === "today" ||
+              item.expiry === "2days" ||
+              item.expiry === "week"
+                ? item.expiry
+                : "2days",
+            addedAt:
+              typeof item.addedAt === "string"
+                ? item.addedAt
+                : new Date().toISOString(),
+          }))
+      : [];
     if (!validPlating(saved.plating)) saved.plating = initial.plating;
     if (![2, 3, 4].includes(saved.players)) saved.players = 4;
     if (
@@ -173,6 +222,7 @@ export function permits(pick: DinnerPick, profile: TasteProfile | null) {
   if (
     !profile ||
     !Array.isArray(profile.allergies) ||
+    profile.allergies.some((a) => typeof a !== "string" || !a.trim()) ||
     !pick ||
     ![
       pick.ingredients,
@@ -364,6 +414,7 @@ export function tableProfile(
   if (
     !profile ||
     !Array.isArray(profile.allergies) ||
+    profile.allergies.some((a) => typeof a !== "string" || !a.trim()) ||
     cards.length < 2 ||
     cards.length > 4 ||
     cards.some(
@@ -449,4 +500,61 @@ export function syncWeek(existing: ShoppingItem[], needs: ShoppingItem[]) {
     else if (prior.checked || prior.qty < item.qty) Object.assign(prior, item);
   }
   return list;
+}
+
+export function fridgeBoosts(
+  items: FridgeItem[],
+): Array<{ name: string; weight: number }> {
+  return items
+    .filter((item) => item.name.trim().length > 0)
+    .map((item) => ({
+      name: item.name.trim(),
+      weight: FRIDGE_EXPIRY_WEIGHT[item.expiry] ?? FRIDGE_EXPIRY_WEIGHT["2days"],
+    }));
+}
+
+const EXPIRY_ORDER: Record<FridgeExpiryBucket, number> = {
+  today: 0,
+  "2days": 1,
+  week: 2,
+};
+
+export function matchFridgeItemsForPick(
+  pick: DinnerPick,
+  fridgeItems: FridgeItem[],
+): FridgeItem[] {
+  return fridgeItems
+    .filter((item) =>
+      pick.ingredients.some((ing) => ingredientNamesMatch(ing, item.name)),
+    )
+    .sort((a, b) => EXPIRY_ORDER[a.expiry] - EXPIRY_ORDER[b.expiry]);
+}
+
+export function rankPicksWithFridge(
+  response: GenerateDinnerPicksResponse,
+  fridgeItems: FridgeItem[],
+  profile: TasteProfile | null,
+): GenerateDinnerPicksResponse {
+  if (
+    response.status !== "ok" ||
+    !response.picks.every((pick) => permits(pick, profile))
+  ) {
+    return { status: "insufficient_matches", picks: [] };
+  }
+  if (!fridgeItems.length) return response;
+  const ranked = response.picks
+    .map((pick, index) => ({
+      pick,
+      index,
+      boost: matchFridgeItemsForPick(pick, fridgeItems).reduce(
+        (sum, item) => sum + FRIDGE_EXPIRY_WEIGHT[item.expiry],
+        0,
+      ),
+    }))
+    .sort((a, b) => b.boost - a.boost || a.index - b.index)
+    .map((entry) => entry.pick);
+  return {
+    status: "ok",
+    picks: [ranked[0], ranked[1], ranked[2]] as DinnerPicks,
+  };
 }

@@ -3,13 +3,17 @@ import {
   weekNeeds,
   syncWeek,
   award,
+  fridgeBoosts,
   initial,
   kitchen,
   permits,
+  rankPicksWithFridge,
   readPlaybox,
   rescue,
   savePlaybox,
   usedRows,
+  type FridgeExpiryBucket,
+  type FridgeItem,
   type Update,
 } from "./domain/hearth";
 import { Duel, Basket, Passport, Reveal } from "./screens/Play";
@@ -116,9 +120,11 @@ export function App() {
     stamps: [] as string[],
   });
   const update: Update = (change) => {
-    const next = { ...box, ...change };
-    savePlaybox(next);
-    setBox(next);
+    setBox((current) => {
+      const next = { ...current, ...change };
+      savePlaybox(next);
+      return next;
+    });
   };
   useEffect(() => {
     const scheme = matchMedia("(prefers-color-scheme: dark)");
@@ -180,11 +186,15 @@ export function App() {
     [],
   );
 
+  const fridgeItemsRef = useRef(box.fridgeItems);
+  fridgeItemsRef.current = box.fridgeItems;
+
   const refreshPicks = useCallback(
     async (
       currentAdapter: MobileDataAdapter,
       timeFilter: CookTimeFilter,
       learning: LocalPreferenceLearning,
+      fridgeOverride?: FridgeItem[],
     ) => {
       const request = ++generation.current;
       setPicksLoading(true);
@@ -192,12 +202,13 @@ export function App() {
         const excludeIds = Array.from(
           new Set([...learning.swappedPickIds, ...learning.dismissedPickIds]),
         );
+        const boosts = fridgeBoosts(fridgeOverride ?? fridgeItemsRef.current);
         const res = await currentAdapter.picks(
           {
             cook_time_minutes: timeFilter === null ? 120 : timeFilter,
             exclude_pick_ids: excludeIds,
           },
-          learning,
+          boosts.length ? { ...learning, expiringBoosts: boosts } : learning,
         );
         if (request === generation.current) setPicksResponse(res);
       } finally {
@@ -595,11 +606,67 @@ export function App() {
       ? "Week synced to Shop."
       : "Reload the latest list in Shop before syncing.";
   };
-  const safePicks: GenerateDinnerPicksResponse = picksResponse.picks.every(
-    (p) => permits(p, profile),
-  )
-    ? picksResponse
-    : { status: "insufficient_matches", picks: [] };
+  const handleAddFridgeItem = (name: string, expiry: FridgeExpiryBucket) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const item: FridgeItem = {
+      id:
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `fridge-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: trimmed,
+      expiry,
+      addedAt: new Date().toISOString(),
+    };
+    const nextItems = [
+      item,
+      ...box.fridgeItems.filter(
+        (existing) => existing.name.toLowerCase() !== trimmed.toLowerCase(),
+      ),
+    ];
+    update({ fridgeItems: nextItems });
+    void refreshPicks(adapter, cookTimeFilter, localLearning, nextItems);
+    showToast({
+      message: `Added ${trimmed} to Fridge Board`,
+      undoLabel: "Undo",
+      onUndo: () => {
+        const reverted = box.fridgeItems;
+        update({ fridgeItems: reverted });
+        void refreshPicks(adapter, cookTimeFilter, localLearning, reverted);
+      },
+    });
+  };
+
+  const handleRemoveFridgeItem = (target: FridgeItem) => {
+    const previous = box.fridgeItems;
+    const nextItems = previous.filter((item) => item.id !== target.id);
+    update({ fridgeItems: nextItems });
+    void refreshPicks(adapter, cookTimeFilter, localLearning, nextItems);
+    showToast({
+      message: `Removed ${target.name} from Fridge Board`,
+      undoLabel: "Undo",
+      onUndo: () => {
+        update({ fridgeItems: previous });
+        void refreshPicks(adapter, cookTimeFilter, localLearning, previous);
+      },
+    });
+  };
+
+  const handleCycleFridgeExpiry = (target: FridgeItem) => {
+    const order: FridgeExpiryBucket[] = ["today", "2days", "week"];
+    const nextExpiry = order[(order.indexOf(target.expiry) + 1) % order.length];
+    const nextItems = box.fridgeItems.map((item) =>
+      item.id === target.id ? { ...item, expiry: nextExpiry } : item,
+    );
+    update({ fridgeItems: nextItems });
+    void refreshPicks(adapter, cookTimeFilter, localLearning, nextItems);
+  };
+
+  const safePicks: GenerateDinnerPicksResponse = rankPicksWithFridge(
+    picksResponse,
+    box.fridgeItems,
+    profile,
+  );
   const finish = async (pick: DinnerPick | null) => {
     if (
       busy ||
@@ -742,7 +809,19 @@ export function App() {
               <TonightPicksScreen
                 picksResponse={safePicks}
                 pin={pin}
-                fridge={<Fridge pins={pins} update={update} sync={sync} />}
+                fridgeItems={box.fridgeItems}
+                fridge={
+                  <Fridge
+                    pins={pins}
+                    fridgeItems={box.fridgeItems}
+                    pantry={pantry}
+                    update={update}
+                    sync={sync}
+                    onAddFridgeItem={handleAddFridgeItem}
+                    onRemoveFridgeItem={handleRemoveFridgeItem}
+                    onCycleFridgeExpiry={handleCycleFridgeExpiry}
+                  />
+                }
                 duelReady={!!profile}
                 basketReady={basket.length === 3}
                 launch={(game) => {

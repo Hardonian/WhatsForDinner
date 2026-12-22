@@ -116,6 +116,8 @@ export interface LocalPreferenceLearning {
   dismissedPickIds: string[];
   swappedPickIds: string[];
   feedbackCount: number;
+  /** Client-only expiring-item ranking nudges (never sent on wire payloads). */
+  expiringBoosts?: Array<{ name: string; weight: number }>;
 }
 
 export interface LocalTelemetryEntry {

@@ -630,6 +630,8 @@ export function generateDinnerPicksLocal(
     return empty;
   }
 
+  const expiringBoosts = localLearning?.expiringBoosts ?? [];
+
   const scored = eligible.map((recipe) => {
     const diff = diffRecipeIngredients(recipe, pantry);
     const coverageRatio =
@@ -641,12 +643,20 @@ export function generateDinnerPicksLocal(
     const dismissedPenalty = localLearning?.dismissedPickIds.includes(recipe.id)
       ? -2
       : 0;
+    const expiringBonus = expiringBoosts.reduce(
+      (sum, item) =>
+        recipe.ingredients.some((ing) => ingredientNamesMatch(ing, item.name))
+          ? sum + item.weight
+          : sum,
+      0,
+    );
     const score =
       diff.matched_ingredients.length * 2 +
       coverageRatio +
       cuisineLikeBonus +
       localWeight +
-      dismissedPenalty;
+      dismissedPenalty +
+      expiringBonus;
 
     return { recipe, diff, score };
   });

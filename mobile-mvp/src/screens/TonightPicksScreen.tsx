@@ -20,10 +20,15 @@ import type {
   LocalPreferenceLearning,
   TasteProfile,
 } from "../contracts/types.ts";
+import {
+  matchFridgeItemsForPick,
+  type FridgeItem,
+} from "../domain/hearth.ts";
 
 interface TonightPicksScreenProps {
   pin: (pick: DinnerPick) => React.ReactNode;
   fridge: React.ReactNode;
+  fridgeItems: FridgeItem[];
   duelReady: boolean;
   basketReady: boolean;
   launch: (game: "duel" | "basket") => void;
@@ -49,6 +54,7 @@ const TIME_OPTIONS: Array<{ value: CookTimeFilter; label: string }> = [
 export function TonightPicksScreen({
   pin,
   fridge,
+  fridgeItems,
   duelReady,
   basketReady,
   launch,
@@ -157,10 +163,6 @@ export function TonightPicksScreen({
             </button>
           )}
         </div>
-        <p className="mt-2 text-[11px] leading-relaxed text-muted">
-          Ingredient matching does not guarantee cross-contact safety. Check
-          labels and shared equipment before cooking.
-        </p>
       </section>
 
       {/* Loading State */}
@@ -220,6 +222,10 @@ export function TonightPicksScreen({
                 Edit Pantry &amp; Allergens
               </button>
             </div>
+            <p className="mt-3 text-[11px] leading-relaxed text-muted">
+              Ingredient matching does not guarantee cross-contact safety. Check
+              labels and shared equipment before cooking.
+            </p>
           </section>
         </>
       ) : (
@@ -233,6 +239,8 @@ export function TonightPicksScreen({
               totalIngredients > 0
                 ? Math.round((matchedCount / totalIngredients) * 100)
                 : 0;
+            const rescuedItems = matchFridgeItemsForPick(pick, fridgeItems);
+            const topRescued = rescuedItems[0];
 
             return (
               <Fragment key={pick.id}>
@@ -310,6 +318,15 @@ export function TonightPicksScreen({
                         ? "Ready to cook!"
                         : `+ ${missingCount} missing`}
                     </span>
+                    {topRescued && (
+                      <span
+                        className="fridge-nudge-pill"
+                        data-expiry={topRescued.expiry}
+                      >
+                        <i className="expiry-dot" aria-hidden="true" />
+                        Uses your {topRescued.name}
+                      </span>
+                    )}
                     {pick.dietary_flags.slice(0, 2).map((flag) => (
                       <span
                         key={flag}
@@ -379,6 +396,10 @@ export function TonightPicksScreen({
                 </article>
                 {index === 0 && (
                   <>
+                    <p className="px-1 text-[11px] leading-relaxed text-muted">
+                      Ingredient matching does not guarantee cross-contact
+                      safety. Check labels and shared equipment before cooking.
+                    </p>
                     {games}
                     {fridge}
                     <h3 className="aisle">More from your pantry</h3>

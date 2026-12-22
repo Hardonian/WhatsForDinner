@@ -1,3 +1,4 @@
+import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { COMMON_ALLERGENS, COMMON_CUISINES } from "../domain/recipes";
 import {
@@ -13,12 +14,14 @@ export function FlavorCards({
   update,
   start,
   allowed,
+  deckCount,
   household,
 }: {
   box: Playbox;
   update: Update;
   start: () => void;
   allowed: boolean;
+  deckCount: number;
   household: string[];
 }) {
   const [index, setIndex] = useState(0);
@@ -141,15 +144,29 @@ export function FlavorCards({
           {chips("tastes", COMMON_CUISINES)}
         </div>
       </section>
+      <div
+        className="union-allergen-pill"
+        data-empty={exclusions.length === 0}
+        role="status"
+        aria-label="Group allergen exclusions"
+      >
+        <ShieldCheck size={16} aria-hidden="true" className="shrink-0" />
+        <span>
+          {exclusions.length ? (
+            <>
+              Hard-blocked for all {box.players} players:{" "}
+              <b>{exclusions.join(", ")}</b>
+            </>
+          ) : (
+            `No group allergens flagged for ${box.players} players`
+          )}
+        </span>
+      </div>
       <p>
         Review every card before playing.{" "}
-        {exclusions.length ? (
-          <>
-            Everyone avoids <b>{exclusions.join(", ")}</b>.
-          </>
-        ) : (
-          "No allergens flagged."
-        )}{" "}
+        {allowed
+          ? `${deckCount} safe ${deckCount === 1 ? "dish" : "dishes"} ready. `
+          : ""}
         Check labels and cross-contact.
       </p>
       {allowed ? (

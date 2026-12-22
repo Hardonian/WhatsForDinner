@@ -1,6 +1,8 @@
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  Check,
+  Copy,
   Heart,
   X,
   Clock,
@@ -27,6 +29,7 @@ import {
   type Playbox,
   type Update,
 } from "../domain/hearth";
+import { formatShoppingListExport } from "../domain/recipes";
 import type { DinnerPick, Ingredient } from "../contracts/types";
 
 function Countdown({ seconds }: { seconds: number }) {
@@ -130,15 +133,26 @@ export function Duel({
   pin: PinAction;
 }) {
   const [started, start] = useState(false);
+  const [dealtDeck, setDealtDeck] = useState<DinnerPick[]>([]);
   const [round, set] = useState(0);
   const [votes, vote] = useState<Record<string, number>>({});
   const [winner, win] = useState<DinnerPick>();
   const [handoff, pass] = useState(false);
-  const player = Math.floor(round / deck.length);
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+    };
+  }, []);
+
+  const activeDeck = dealtDeck.length > 0 ? dealtDeck : deck;
+  const player = activeDeck.length ? Math.floor(round / activeDeck.length) : 0;
   const active = box.cards[player];
-  const card = deck[round % deck.length];
-  const done = player >= box.players;
+  const card = activeDeck.length ? activeDeck[round % activeDeck.length] : undefined;
+  const done = !activeDeck.length || player >= box.players;
   function choose(yes: boolean) {
+    if (!card) return;
     const count = (votes[card.id] ?? 0) + Number(yes);
     if (count === box.players) {
       pulse([14, 40, 20]);
@@ -149,8 +163,21 @@ export function Duel({
     }
     pulse();
     vote({ ...votes, [card.id]: count });
-    if ((round + 1) % deck.length === 0 && player + 1 < box.players) pass(true);
+    if ((round + 1) % activeDeck.length === 0 && player + 1 < box.players)
+      pass(true);
     set(round + 1);
+  }
+  async function copyMissing(pick: DinnerPick) {
+    const text = formatShoppingListExport(pick.missing_items);
+    if (!text) return;
+    try {
+      await navigator.clipboard?.writeText(text);
+    } catch {
+      /* Clipboard may be unavailable in restricted contexts. */
+    }
+    setCopied(true);
+    if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+    copyTimer.current = window.setTimeout(() => setCopied(false), 2000);
   }
   return (
     <div className="stage animate-screen-in">
@@ -164,7 +191,13 @@ export function Duel({
           update={update}
           household={household}
           allowed={deck.length > 0}
+          deckCount={deck.length}
           start={() => {
+            if (!deck.length) return;
+            setDealtDeck(deck);
+            set(0);
+            vote({});
+            pass(false);
             start(true);
             window.scrollTo(0, 0);
           }}
@@ -174,13 +207,66 @@ export function Duel({
           <Foil className="winner">
             <Dish title={winner.title} />
             <h3>{winner.title}</h3>
+            <div className="duel-winner-meta">
+              <span className="time">
+                <Clock size={14} aria-hidden="true" />
+                {winner.cook_time_minutes} min
+              </span>
+              <span>
+                {winner.matched_ingredients.length}/{winner.ingredients.length}{" "}
+                on hand
+              </span>
+            </div>
+            <div className="duel-braise-note">
+              <Braise mood="cheering" outfit={outfit} />
+              <span>
+                Braise approves — unanimous {box.players}-player pick!
+              </span>
+            </div>
           </Foil>
+          <section
+            className="duel-missing"
+            aria-label="Missing ingredients checklist"
+          >
+            <div className="between">
+              <b>
+                {winner.missing_items.length > 0
+                  ? `Missing Ingredients (${winner.missing_items.length})`
+                  : "All ingredients on hand!"}
+              </b>
+              {winner.missing_items.length > 0 && (
+                <button
+                  type="button"
+                  className="line"
+                  onClick={() => void copyMissing(winner)}
+                >
+                  {copied ? <Check size={14} /> : <Copy size={14} />}
+                  {copied ? "Copied!" : "Copy list"}
+                </button>
+              )}
+            </div>
+            {winner.missing_items.length > 0 && (
+              <ul>
+                {winner.missing_items.map((item) => (
+                  <li key={item.title}>
+                    <span className="capitalize">{item.title}</span>
+                    <span>
+                      {item.qty} {item.unit}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          <p className="duel-disclaimer">
+            Verify labels, allergens, and cross-contact before cooking.
+          </p>
           {pin(winner)}
           <button className="cta" onClick={() => select(winner)}>
             Let’s Cook This
           </button>
         </Reveal>
-      ) : handoff || done ? (
+      ) : handoff || done || !card ? (
         <section className="panel center">
           <Braise mood="excited" outfit={outfit} />
           <h2>{handoff ? "Pass the phone" : "No match this round"}</h2>
@@ -202,7 +288,7 @@ export function Duel({
           <small>
             <i className="player-dot" style={{ background: active.color }} />{" "}
             {active.name || "Player " + (player + 1)} ·{" "}
-            {(round % deck.length) + 1} / {deck.length}
+            {(round % activeDeck.length) + 1} / {activeDeck.length}
           </small>
           <h2>Would you cook this?</h2>
           <SwipeCard key={round} choose={choose}>

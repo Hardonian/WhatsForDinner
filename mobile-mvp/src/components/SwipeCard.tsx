@@ -35,7 +35,8 @@ export function SwipeCard({
     m.goal = goal;
     m.exit = exit;
     function paint(x: number) {
-      const el = ref.current!;
+      const el = ref.current;
+      if (!el) return;
       el.style.translate = x + "px";
       el.style.rotate = x / 15 + "deg";
       el.style.setProperty("--yes", String(Math.min(1, x / 56)));
@@ -57,7 +58,12 @@ export function SwipeCard({
         remaining -= dt;
       }
       paint(m.x);
-      if (m.exit && Math.abs(m.x) > ref.current!.clientWidth + 30) {
+      const el = ref.current;
+      if (!el) {
+        m.frame = 0;
+        return;
+      }
+      if (m.exit && Math.abs(m.x) > el.clientWidth + 30) {
         choose(m.goal > 0);
       } else if (Math.abs(m.x - m.goal) < 0.2 && Math.abs(m.v) < 2) {
         m.frame = 0;
