@@ -441,6 +441,10 @@ export function recipeMatchesAllergen(
 ): boolean {
   const norm = normalizeToken(allergen);
   if (!norm) return false;
+  // Missing or malformed allergen/ingredient metadata can never be proven safe.
+  if (!Array.isArray(recipe.allergens) || !Array.isArray(recipe.ingredients)) {
+    return true;
+  }
   const familyTerms = ALLERGEN_FAMILIES[norm] ?? [norm];
 
   for (const term of familyTerms) {
@@ -583,9 +587,20 @@ export function generateDinnerPicksLocal(
     return empty;
   }
 
-  const allergies = profile.allergies
+  const allergiesRaw: unknown[] = profile.allergies;
+  const allergies = allergiesRaw
+    .filter((a): a is string => typeof a === "string")
     .map(normalizeToken)
     .filter((a) => a.length > 0);
+
+  // Present-but-blank or non-string entries mean the allergen metadata is
+  // missing or corrupted. Never read that as "no allergies".
+  if (
+    allergiesRaw.some((a) => typeof a !== "string") ||
+    (allergiesRaw.length > 0 && allergies.length === 0)
+  ) {
+    return empty;
+  }
 
   // Fail closed on unrecognized allergen strings (parity with supabase/functions/_shared/picks.ts)
   if (allergies.some((flag) => !isRecognizedAllergen(flag, catalog))) {
@@ -600,6 +615,10 @@ export function generateDinnerPicksLocal(
   const eligible = catalog.filter((recipe) => {
     if (recipe.minutes > maxMinutes) return false;
     if (excludedIds.has(recipe.id)) return false;
+    // Recipes with missing allergen metadata are never surfaced, with or
+    // without active allergies: their flags cannot be shown or trusted.
+    if (!Array.isArray(recipe.allergens)) return false;
+    if (!Array.isArray(recipe.ingredients)) return false;
     if (!recipeMatchesDiet(recipe, normDiet)) return false;
     if (allergies.some((flag) => recipeMatchesAllergen(recipe, flag))) {
       return false;
