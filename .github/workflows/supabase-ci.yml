@@ -32,10 +32,15 @@ jobs:
         with:
           version: latest
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 11.28.5
+
       - name: Install dependencies
         run: |
           if [ -f package.json ]; then
-            npm ci || pnpm install --frozen-lockfile || yarn install --frozen-lockfile
+            pnpm install --frozen-lockfile
           fi
 
       - name: Lint migrations

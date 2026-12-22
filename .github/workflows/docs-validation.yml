@@ -59,14 +59,9 @@ jobs:
         continue-on-error: true
 
       - name: Check for broken links
-        uses: peter-evans/check-links@v2
+        uses: lycheeverse/lychee-action@v2
         with:
-          check-images: false
-          check-anchors: true
-          base-dir: ${{ github.workspace }}
-          max-concurrency: 10
-          retry-on-429: true
-          retry-count: 3
+          args: --no-progress --verbose --include-fragments .
         continue-on-error: true
 
       - name: Check for required docs

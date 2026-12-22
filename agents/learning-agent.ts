@@ -161,11 +161,12 @@ This file tracks patterns, duplications, and recommendations discovered by the L
     writeFileSync(discoveriesPath, header + newEntry + existingContent);
   }
 
-  private async generateRecommendations(discovery: Discovery): Promise<void> {
+  private async generateRecommendations(discovery?: Discovery): Promise<void> {
     // Recommendations are already included in the discovery object
     // This method could be extended to create GitHub issues or PRs
-    if (discovery.recommendations.length > 0) {
-      logger.info('💡 Recommendations:', { recommendations: discovery.recommendations });
+    const recommendations = discovery?.recommendations ?? [];
+    if (recommendations.length > 0) {
+      logger.info('💡 Recommendations:', { recommendations });
     }
   }
 }

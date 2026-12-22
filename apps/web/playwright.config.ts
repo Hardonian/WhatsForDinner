@@ -78,7 +78,7 @@ export default defineConfig({
 
   /* Run the web app from this workspace before starting the tests. */
   webServer: {
-    command: 'pnpm exec next dev -p 3100',
+    command: 'pnpm exec next dev --webpack -p 3100',
     cwd: __dirname,
     url: 'http://localhost:3100',
     // Reusing a local port can silently test an unrelated application. Opt in
