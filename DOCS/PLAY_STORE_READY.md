@@ -79,28 +79,22 @@ Fill out the Play Console **Data Safety** questionnaire for the **exact build mo
 ## 4. Visual Asset Spec & Screenshot Shotlist
 
 ### Bundled & Verified Assets
-- `mobile-mvp/public/icon.svg` — Primary vector emblem (Braise copper pot on `#D94F30` Ember)
-- `mobile-mvp/public/icon-192.png` (`192×192` PNG)
-- `mobile-mvp/public/icon-512.png` (`512×512` PNG)
-- `mobile-mvp/public/icon-maskable-512.png` (`512×512` maskable PNG)
-- `mobile-mvp/assets/icon-foreground.svg` — Adaptive icon foreground spec (`108×108`, safe-zone centered)
-- `mobile-mvp/assets/icon-background.svg` — Adaptive icon background spec (`108×108`, `#D94F30`)
-- `mobile-mvp/assets/splash-light.svg` — Light launch splash spec (`#FAF7F2`)
-- `mobile-mvp/assets/splash-dark.svg` — Dark launch splash spec (`#161412`)
-
-### Missing Manual High-Res Raster Assets (Generate Before Store Upload)
-- [ ] **Adaptive Icon Raster Pack** (`1024×1024` PNGs exported from `mobile-mvp/assets/icon-foreground.svg` and `icon-background.svg`, plus `icon-only.png` for `@capacitor/assets`)
-- [ ] **Android Splash Raster Pack** (`2732×2732` PNGs exported from `mobile-mvp/assets/splash-light.svg` and `splash-dark.svg`)
-- [ ] **Play Store Feature Graphic** (`1024×500` PNG/JPEG, no transparency, showcasing Hearthline + Braise + 1-Tap 5 PM Pick)
-- [ ] **Phone Screenshots** (6 portrait PNGs at `1080×1920` or `1080×2340` — shotlist below)
-
-### Recommended 6-Shot Screenshot Shotlist (`1080×2340` Portrait)
-1. **Tonight's 5 PM Pick (Light Mode)**: Top pick card with match ring, `Uses your ...` Fridge Board rescue pill, and 1-tap **Cook This** button clearly above the bottom dock.
-2. **7-Day Fridge Board Expanded**: Expiring items tagged *Today / 2 Days / Week* with weekly pin sync.
-3. **Squad Dinner Duel Setup & Union Allergen Pill**: 3-player setup showing `Hard-blocked for all 3 players: ...` safety pill.
-4. **Dinner Duel Winner Reveal**: Winning dish card with prep time, Braise reaction, Missing Ingredients checklist, and cross-contact notice.
-5. **Focus Cook Mode (Dark Mode)**: Large-type cooking step, active kitchen timer, and dark status-bar parity (`#161412`).
-6. **Aisle-Grouped Shopping List & Settings/Privacy**: Clean grocery checklist with one-tap share + zero-tracker privacy controls.
+- **PWA / Web Icons (`mobile-mvp/public/`)**: `icon.svg`, `icon-192.png` (`192×192`), `icon-512.png` (`512×512`), `icon-maskable-512.png` (`512×512`)
+- **Vector Source Specs (`mobile-mvp/assets/`)**: `icon-foreground.svg`, `icon-background.svg`, `splash-light.svg`, `splash-dark.svg`, `feature-graphic.svg`
+- **Generated High-Res Raster Pack (`mobile-mvp/assets/`, via `node scripts/render-play-assets.mjs`)**:
+  - `icon-only.png` (`1024×1024`, full-bleed opaque Ember `#D94F30`)
+  - `icon-foreground.png` (`1024×1024`, transparent background, 66% safe-zone centered for Android adaptive masks)
+  - `icon-background.png` (`1024×1024`, opaque `#D94F30`)
+  - `splash.png` (`2732×2732`, opaque Warm Linen `#FAF7F2`)
+  - `splash-dark.png` (`2732×2732`, opaque Hearth Charcoal `#161412`)
+  - `feature-graphic.png` (`1024×500`, opaque Play Store Feature Graphic)
+- **Automated Portrait Phone Screenshots (`mobile-mvp/play-store/screenshots/`, via `node scripts/capture-play-screenshots.mjs`, `1080×2340` @ 3x DPR)**:
+  1. `01-tonight-5pm-pick-light.png` — Tonight's 5 PM Pick (Light Mode) with match ring, Fridge Board rescue pill, and 1-tap **Cook This** CTA above dock.
+  2. `02-fridge-board-expanded.png` — 7-Day Fridge Board expanded with *Today / 2 Days / Week* tags and weekly pin sync.
+  3. `03-squad-dinner-duel-setup.png` — 3-player Squad Dinner Duel setup showing `Hard-blocked for all 3 players` union allergen pill.
+  4. `04-dinner-duel-winner.png` — Dinner Duel Winner Reveal with prep time, Braise reaction, Missing Ingredients checklist, and cross-contact notice.
+  5. `05-focus-cook-mode-dark.png` — Focus Cook Mode in Dark Mode (`#161412`) with large-type step and active kitchen timer.
+  6. `06-shopping-list-and-privacy.png` — Aisle-Grouped Shopping List with one-tap share and privacy controls.
 
 ---
 
@@ -119,8 +113,19 @@ Fill out the Play Console **Data Safety** questionnaire for the **exact build mo
 
 ## 6. Privacy Policy, Account Deletion & Signing Checklist
 
-- [ ] **Host Privacy Policy over HTTPS**: Publish `docs/mobile_mvp/PRIVACY_POLICY_DRAFT.md` (with real effective date and contact email) to your production domain (e.g., `https://<your-domain>/privacy`) and set `VITE_PRIVACY_POLICY_URL` in your release `.env.local` (replacing `https://whatsfordinner.example.com/privacy`).
-- [ ] **Host Web Data/Account Deletion Page over HTTPS**: Publish a public deletion instructions/request page (e.g., `https://<your-domain>/delete-account`) and set `VITE_DATA_DELETION_URL` (replacing `https://whatsfordinner.example.com/delete-account`). Enter the same URL in Play Console **Data Safety → Delete account URL**.
+- [x] **Ready-to-Host Static Legal Pages Built**:
+  - `mobile-mvp/public/legal/privacy.html` (auto-copied to `mobile-mvp/dist/legal/privacy.html`)
+  - `mobile-mvp/public/legal/delete-account.html` (auto-copied to `mobile-mvp/dist/legal/delete-account.html`)
+- [ ] **1-Command Static Deploy & Env Wiring (Host over HTTPS before submission)**:
+  ```bash
+  # Deploy mobile-mvp/dist (which includes /legal/privacy.html & /legal/delete-account.html)
+  npx vercel deploy mobile-mvp/dist --prod
+  ```
+  Then set these two public env vars in your local release `.env.local` (replacing `whatsfordinner.example.com`) and paste the same URLs in Play Console **App content → Privacy policy** and **Data Safety → Delete account URL**:
+  ```env
+  VITE_PRIVACY_POLICY_URL=https://<your-domain>/legal/privacy.html
+  VITE_DATA_DELETION_URL=https://<your-domain>/legal/delete-account.html
+  ```
 - [ ] **Play App Signing Upload Keystore (Local Only — NEVER Commit)**:
   - Generate your upload keystore outside git (e.g., `~/keystores/hearthline-upload.jks`).
   - Pass signing credentials via local `keystore.properties` (gitignored) or CI secrets:

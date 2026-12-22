@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FAF7F2" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#161412" />
+    <title>Privacy Policy — What's For Dinner: Hearthline</title>
+    <style>
+      :root {
+        --bg: #faf7f2;
+        --surface: #fffdf9;
+        --ink: #1f1a17;
+        --muted: #675c54;
+        --line: #e6ddd2;
+        --accent: #c44123;
+        --herb: #345e43;
+        --herb-bg: #eaf3e7;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #161412;
+          --surface: #211d1a;
+          --ink: #f4efe6;
+          --muted: #cfc2b6;
+          --line: #453e36;
+          --accent: #ffb49f;
+          --herb: #b5dbb6;
+          --herb-bg: #203329;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+        line-height: 1.6;
+        padding: 24px 16px 64px;
+      }
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        padding: 28px 24px;
+      }
+      header {
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 16px;
+        margin-bottom: 20px;
+      }
+      .badge {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 999px;
+        background: var(--herb-bg);
+        color: var(--herb);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      h1 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: clamp(26px, 5vw, 34px);
+        line-height: 1.15;
+        margin: 10px 0 8px;
+      }
+      h2 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 20px;
+        margin: 26px 0 8px;
+      }
+      p, li { color: var(--muted); font-size: 15px; }
+      strong { color: var(--ink); }
+      a { color: var(--accent); font-weight: 600; }
+      ul { padding-left: 20px; }
+      .meta { font-size: 13px; color: var(--muted); margin: 0; }
+      .callout {
+        margin: 18px 0;
+        padding: 14px 16px;
+        border-radius: 16px;
+        border: 1px solid var(--line);
+        background: var(--bg);
+      }
+      footer {
+        margin-top: 28px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+        font-size: 13px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <span class="badge">Privacy Policy</span>
+        <h1>What's For Dinner: Hearthline</h1>
+        <p class="meta">
+          Package ID: <code>com.hardonian.whatsfordinner</code> · Publisher: Hardonian ·
+          Contact: <a href="mailto:privacy@hardonian.com">privacy@hardonian.com</a>
+        </p>
+      </header>
+
+      <p>
+        <strong>What's For Dinner: Hearthline</strong> is designed around data minimization:
+        <strong>zero ad networks</strong>, <strong>zero third-party tracking SDKs</strong>, and
+        instant in-app control to delete all of your data at any time.
+      </p>
+
+      <h2>1. Default Mode: Offline / On-Device Only</h2>
+      <p>
+        By default (<code>VITE_WFD_DATA_MODE=mock</code>), Hearthline runs 100% locally on your
+        device with zero off-device data collection:
+      </p>
+      <ul>
+        <li>
+          Your pantry items, expiry dates, 7-Day Fridge Board entries, dietary and allergen
+          preferences, recipe swap weights, shopping lists, Flavor Passport stamps, theme, and
+          sound settings are stored exclusively in local device storage
+          (<code>wfd_mvp_v1:*</code>).
+        </li>
+        <li>
+          Anonymous local UI event counters record strictly event name and timestamp on-device—never
+          ingredients, dietary flags, allergens, or camera images.
+        </li>
+        <li>No personal data is transmitted to our servers or shared with any third party.</li>
+      </ul>
+
+      <h2>2. Optional Cloud Sync Mode (When Enabled)</h2>
+      <p>
+        If a future release or opt-in build enables Supabase cloud sync
+        (<code>VITE_WFD_DATA_MODE=live</code>):
+      </p>
+      <ul>
+        <li>
+          <strong>Account Info:</strong> Email address and authentication user ID are used solely
+          to authenticate your session over HTTPS and isolate your data.
+        </li>
+        <li>
+          <strong>Pantry, Preferences &amp; Shopping Lists:</strong> Stored in Postgres with
+          per-user Row-Level Security (RLS) so only your signed-in account can read or modify them.
+        </li>
+        <li>
+          <strong>Dietary &amp; Allergen Privacy:</strong> Allergen flags and dietary preferences
+          are used strictly for fail-closed recipe filtering and are never sent to advertising or
+          analytics providers.
+        </li>
+      </ul>
+
+      <h2>3. Optional Camera &amp; Photo Access</h2>
+      <p>
+        Camera and photo-picker permissions are optional and requested only when you tap
+        <strong>Snap Fridge</strong> or <strong>Scan Receipt</strong>. Photos are used strictly to
+        suggest pantry ingredients for your review. Raw photos are never saved to device storage,
+        never uploaded to public buckets, and never logged.
+      </p>
+
+      <h2>4. Sharing &amp; Allergen Safety Notice</h2>
+      <ul>
+        <li>
+          Exporting a shopping list shares plain-text grocery items only—never your profile,
+          allergens, or dietary preferences.
+        </li>
+        <li>
+          <strong>Cross-Contact Caveat:</strong> Recipe matching filters by allergen flags and
+          ingredient aliases and fails closed when allergen metadata is missing, but cannot inspect
+          shared fryers, factory lines, or "may contain" labels. Always verify product labels and
+          safe internal cooking temperatures independently.
+        </li>
+      </ul>
+
+      <div class="callout">
+        <strong>Delete All My Data:</strong> Open <strong>Settings &amp; Privacy</strong> in
+        Hearthline and tap <strong>Delete All My Data</strong> to wipe everything immediately. For
+        web/email deletion instructions, see our
+        <a href="./delete-account.html">Account &amp; Data Deletion page</a>.
+      </div>
+
+      <h2>5. Children's Privacy</h2>
+      <p>
+        Hearthline is a general-audience meal-planning utility and is not directed to children under
+        13 (or the applicable age of digital consent in your jurisdiction). We do not knowingly
+        collect personal information from children.
+      </p>
+
+      <footer>
+        Publisher: Hardonian · Questions or privacy requests:
+        <a href="mailto:privacy@hardonian.com">privacy@hardonian.com</a>
+      </footer>
+    </main>
+  </body>
+</html>

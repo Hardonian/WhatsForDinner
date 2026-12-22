@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FAF7F2" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#161412" />
+    <title>Delete Account &amp; Data — What's For Dinner: Hearthline</title>
+    <style>
+      :root {
+        --bg: #faf7f2;
+        --surface: #fffdf9;
+        --ink: #1f1a17;
+        --muted: #675c54;
+        --line: #e6ddd2;
+        --accent: #c44123;
+        --danger-bg: #fef2f2;
+        --danger-line: #fecaca;
+        --danger-ink: #7f1d1d;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #161412;
+          --surface: #211d1a;
+          --ink: #f4efe6;
+          --muted: #cfc2b6;
+          --line: #453e36;
+          --accent: #ffb49f;
+          --danger-bg: #41231e;
+          --danger-line: #804739;
+          --danger-ink: #ffdcce;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+        line-height: 1.6;
+        padding: 24px 16px 64px;
+      }
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        padding: 28px 24px;
+      }
+      header {
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 16px;
+        margin-bottom: 20px;
+      }
+      .badge {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 999px;
+        background: var(--danger-bg);
+        border: 1px solid var(--danger-line);
+        color: var(--danger-ink);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      h1 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: clamp(26px, 5vw, 34px);
+        line-height: 1.15;
+        margin: 10px 0 8px;
+      }
+      h2 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 20px;
+        margin: 26px 0 8px;
+      }
+      p, li { color: var(--muted); font-size: 15px; }
+      strong { color: var(--ink); }
+      a { color: var(--accent); font-weight: 600; }
+      ol, ul { padding-left: 20px; }
+      .meta { font-size: 13px; color: var(--muted); margin: 0; }
+      .box {
+        margin: 18px 0;
+        padding: 16px;
+        border-radius: 16px;
+        border: 1px solid var(--danger-line);
+        background: var(--danger-bg);
+        color: var(--danger-ink);
+      }
+      .box strong { color: var(--danger-ink); }
+      footer {
+        margin-top: 28px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+        font-size: 13px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <span class="badge">Account &amp; Data Deletion</span>
+        <h1>Delete Your Hearthline Data</h1>
+        <p class="meta">
+          App: What's For Dinner: Hearthline (<code>com.hardonian.whatsfordinner</code>) ·
+          Publisher: Hardonian
+        </p>
+      </header>
+
+      <h2>Option 1: Instant In-App Wipe (Recommended)</h2>
+      <ol>
+        <li>Open <strong>What's For Dinner: Hearthline</strong> on your device.</li>
+        <li>Tap the <strong>Settings</strong> gear icon in the top-right header.</li>
+        <li>Scroll to <strong>Delete All My Data</strong> and tap the red button.</li>
+        <li>Confirm by tapping <strong>Yes, Delete Everything</strong>.</li>
+      </ol>
+
+      <div class="box">
+        <strong>What is permanently deleted immediately:</strong>
+        <ul>
+          <li>All pantry inventory items, categories, and expiry dates</li>
+          <li>Dietary preferences, allergen exclusions, and local swap/pass taste weights</li>
+          <li>7-Day Fridge Board items, weekly pins, and Squad Dinner Duel flavor cards</li>
+          <li>Shopping lists, Flavor Passport stamps, Plating Studio preferences, cosmetics, sound settings, and local UI event counters (all <code>wfd_mvp_v1:*</code> keys)</li>
+          <li>In cloud-sync mode (when enabled): invokes <code>POST /functions/v1/delete-account</code> to permanently remove your cloud account and associated database rows, and invalidates your session.</li>
+        </ul>
+      </div>
+
+      <h2>Option 2: Request Deletion After Uninstalling</h2>
+      <p>
+        If you used Hearthline in default <strong>Offline Mode</strong>, uninstalling the app or
+        clearing app storage in Android Settings already removes all on-device data permanently
+        because no data was ever sent off-device.
+      </p>
+      <p>
+        If you signed in to an optional <strong>Cloud Sync</strong> account and no longer have the
+        app installed, email
+        <a href="mailto:privacy@hardonian.com?subject=Hearthline%20Account%20Deletion%20Request">privacy@hardonian.com</a>
+        from the email address associated with your account with the subject
+        <strong>"Hearthline Account Deletion Request"</strong>. We will permanently delete your
+        account and all associated pantry, preference, and shopping list records within 7 days and
+        confirm by email.
+      </p>
+
+      <footer>
+        <a href="./privacy.html">Read Privacy Policy</a> · Hardonian ·
+        <a href="mailto:privacy@hardonian.com">privacy@hardonian.com</a>
+      </footer>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 500" width="1024" height="500">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FAF7F2"/>
+      <stop offset="65%" stop-color="#F6EDE1"/>
+      <stop offset="100%" stop-color="#FBE5D9"/>
+    </linearGradient>
+    <linearGradient id="ember" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#D94F30"/>
+      <stop offset="100%" stop-color="#B0351B"/>
+    </linearGradient>
+    <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#302521" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+
+  <!-- Opaque Warm Linen Background -->
+  <rect width="1024" height="500" fill="url(#bg)"/>
+
+  <!-- Subtle decorative hearth glow circles -->
+  <circle cx="840" cy="250" r="240" fill="#D94F30" fill-opacity="0.08"/>
+  <circle cx="840" cy="250" r="165" fill="#D99B26" fill-opacity="0.10"/>
+  <circle cx="110" cy="460" r="140" fill="#3E6B4F" fill-opacity="0.07"/>
+
+  <!-- Left Column: Brand Mark + Headline + 1-Tap 5 PM Pick Pillars -->
+  <g transform="translate(64 68)">
+    <!-- App Emblem -->
+    <g transform="scale(0.68)">
+      <rect width="100" height="100" rx="25" fill="url(#ember)"/>
+      <g fill="#FFF6DE">
+        <path d="M23 51H77V60Q76 79 60 79H40Q24 79 23 60ZM17 54H83V60H17Z"/>
+        <rect x="20" y="42" width="60" height="6" rx="3"/>
+        <path d="M53 10Q55 23 67 25Q55 27 53 39Q50 27 39 25Q50 23 53 10"/>
+        <path d="M34 37Q26 33 33 26M70 36Q65 33 70 29" fill="none" stroke="#FFF6DE" stroke-width="4" stroke-linecap="round"/>
+      </g>
+      <path d="M34 59Q35 69 45 70" stroke="#E89063" fill="none" stroke-width="4" stroke-linecap="round"/>
+    </g>
+
+    <!-- Eyebrow -->
+    <text x="84" y="30" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="16" font-weight="800" letter-spacing="2" fill="#345E43">WHAT'S FOR DINNER</text>
+    <text x="84" y="60" font-family="Georgia, 'Times New Roman', serif" font-size="34" font-weight="700" fill="#1F1A17">Hearthline</text>
+
+    <!-- Main Headline -->
+    <text x="0" y="138" font-family="Georgia, 'Times New Roman', serif" font-size="52" font-weight="700" letter-spacing="-1.2" fill="#1F1A17">Dinner decided</text>
+    <text x="0" y="196" font-family="Georgia, 'Times New Roman', serif" font-size="52" font-weight="700" letter-spacing="-1.2" fill="#C44123">in one 5 PM tap.</text>
+
+    <!-- Subheadline -->
+    <text x="0" y="242" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="20" font-weight="500" fill="#5A4F47">Pantry-first picks, Fridge Board rescue nudges,</text>
+    <text x="0" y="270" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="20" font-weight="500" fill="#5A4F47">and Squad Dinner Duel — offline-first &amp; ad-free.</text>
+
+    <!-- Feature Pills -->
+    <g transform="translate(0 302)">
+      <rect x="0" y="0" width="166" height="42" rx="21" fill="#DAEBD8"/>
+      <text x="83" y="27" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="15" font-weight="700" fill="#294F37">1-Tap 5 PM Pick</text>
+
+      <rect x="178" y="0" width="154" height="42" rx="21" fill="#FFE8B5"/>
+      <text x="255" y="27" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="15" font-weight="700" fill="#543710">Fridge Rescue</text>
+
+      <rect x="344" y="0" width="154" height="42" rx="21" fill="#FBE5D9"/>
+      <text x="421" y="27" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="15" font-weight="700" fill="#A43219">Squad Duel</text>
+    </g>
+  </g>
+
+  <!-- Right Column: Stylized 5 PM Pick Card + Braise Mascot -->
+  <g transform="translate(612 58)" filter="url(#cardShadow)">
+    <rect width="348" height="384" rx="30" fill="#FFFDF9" stroke="#E6DDD2" stroke-width="2"/>
+
+    <!-- Top Plate Header Band -->
+    <rect x="18" y="18" width="312" height="148" rx="22" fill="#293E2E"/>
+    <circle cx="272" cy="92" r="52" fill="#3E6B4F" fill-opacity="0.5"/>
+
+    <!-- Braise Copper Pot Companion inside card hero -->
+    <g transform="translate(114 26) scale(1.22)">
+      <g fill="#FFF6DE">
+        <path d="M23 51H77V60Q76 79 60 79H40Q24 79 23 60ZM17 54H83V60H17Z"/>
+        <rect x="20" y="42" width="60" height="6" rx="3"/>
+        <path d="M53 10Q55 23 67 25Q55 27 53 39Q50 27 39 25Q50 23 53 10" fill="#FFDFAA"/>
+        <path d="M34 37Q26 33 33 26M70 36Q65 33 70 29" fill="none" stroke="#FFF6DE" stroke-width="4" stroke-linecap="round"/>
+      </g>
+      <path d="M34 59Q35 69 45 70" stroke="#D94F30" fill="none" stroke-width="4.5" stroke-linecap="round"/>
+    </g>
+
+    <!-- Rank & Time Badges -->
+    <rect x="30" y="30" width="98" height="28" rx="14" fill="#D94F30"/>
+    <text x="79" y="49" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="13" font-weight="800" fill="#FFFFFF">#1 TONIGHT</text>
+
+    <!-- Rescue Nudge Pill -->
+    <rect x="22" y="184" width="196" height="30" rx="15" fill="#FFE8B5"/>
+    <text x="120" y="204" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="13" font-weight="700" fill="#543710">Uses your expiring herbs</text>
+
+    <!-- Match Ring -->
+    <g transform="translate(264 176)">
+      <circle cx="30" cy="30" r="24" fill="none" stroke="#F1EBE2" stroke-width="5.5"/>
+      <circle cx="30" cy="30" r="24" fill="none" stroke="#345E43" stroke-width="5.5" stroke-dasharray="137 151" stroke-linecap="round" transform="rotate(-90 30 30)"/>
+      <text x="30" y="35" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="15" font-weight="800" fill="#345E43">92%</text>
+    </g>
+
+    <!-- Dish Title -->
+    <text x="22" y="254" font-family="Georgia, 'Times New Roman', serif" font-size="24" font-weight="700" fill="#1F1A17">Lemon Herb Skillet</text>
+    <text x="22" y="280" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="14.5" font-weight="600" fill="#675C54">20 min · Pantry matched · Fail-closed safe</text>
+
+    <!-- 1-Tap Cook This CTA -->
+    <rect x="22" y="304" width="304" height="56" rx="18" fill="url(#ember)"/>
+    <text x="174" y="339" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="19" font-weight="800" fill="#FFFFFF">Cook This Now</text>
+  </g>
+</svg>

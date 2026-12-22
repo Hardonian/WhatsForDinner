@@ -131,17 +131,20 @@ if (hasAndroidShell) {
   console.log("[INFO] mobile-mvp/android/ is not initialized yet (expected before first `npx cap add android`).");
 }
 
-// 8: Verify bundled icons & vector specs, flag missing high-res Play raster assets
-console.log("\n==> Icon, Adaptive Spec & Splash Asset check");
+// 8: Verify bundled icons, high-res Play raster assets, screenshots & static legal pages
+console.log("\n==> Icon, Adaptive Raster, Splash, Screenshot & Legal Page check");
 const requiredPublicAssets = [
   "public/icon.svg",
   "public/icon-192.png",
   "public/icon-512.png",
   "public/icon-maskable-512.png",
+  "public/legal/privacy.html",
+  "public/legal/delete-account.html",
   "assets/icon-foreground.svg",
   "assets/icon-background.svg",
   "assets/splash-light.svg",
   "assets/splash-dark.svg",
+  "assets/feature-graphic.svg",
 ];
 for (const rel of requiredPublicAssets) {
   const full = path.join(mobileDir, rel);
@@ -149,7 +152,42 @@ for (const rel of requiredPublicAssets) {
     fail(`Missing or empty asset: mobile-mvp/${rel}`);
   }
 }
-console.log("[PASS] All bundled PWA icons and adaptive/splash SVG specs present.");
+
+function assertPngDimensions(rel, expectedW, expectedH) {
+  const full = path.join(mobileDir, rel);
+  if (!fs.existsSync(full)) {
+    fail(`Missing raster asset: mobile-mvp/${rel}`);
+  }
+  const buf = fs.readFileSync(full);
+  if (buf.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") {
+    fail(`Invalid PNG header: mobile-mvp/${rel}`);
+  }
+  const w = buf.readUInt32BE(16);
+  const h = buf.readUInt32BE(20);
+  if (w !== expectedW || h !== expectedH) {
+    fail(`PNG dimension mismatch for mobile-mvp/${rel}: expected ${expectedW}x${expectedH}, got ${w}x${h}`);
+  }
+}
+
+assertPngDimensions("assets/icon-only.png", 1024, 1024);
+assertPngDimensions("assets/icon-foreground.png", 1024, 1024);
+assertPngDimensions("assets/icon-background.png", 1024, 1024);
+assertPngDimensions("assets/splash.png", 2732, 2732);
+assertPngDimensions("assets/splash-dark.png", 2732, 2732);
+assertPngDimensions("assets/feature-graphic.png", 1024, 500);
+
+const screenshotNames = [
+  "01-tonight-5pm-pick-light.png",
+  "02-fridge-board-expanded.png",
+  "03-squad-dinner-duel-setup.png",
+  "04-dinner-duel-winner.png",
+  "05-focus-cook-mode-dark.png",
+  "06-shopping-list-and-privacy.png",
+];
+for (const shot of screenshotNames) {
+  assertPngDimensions(`play-store/screenshots/${shot}`, 1080, 2340);
+}
+console.log("[PASS] All PWA icons, high-res Play rasters (1024/2732/1024x500), 6 screenshots (1080x2340), and static legal pages verified.");
 
 // Check compliance doc
 const complianceDoc = path.join(repoRoot, "docs", "PLAY_STORE_READY.md");
@@ -164,21 +202,12 @@ console.log("PREFLIGHT PASSED (exit 0) — Remaining Manual Release Steps:");
 console.log("============================================================");
 console.log(
   hasAndroidShell
-    ? "1. Sync Android shell:\n   cd mobile-mvp && npx cap sync android && cd android && ./gradlew bundleRelease"
-    : "1. Initialize & sync Android shell (one-time add + sync):\n   cd mobile-mvp && npm install --no-save @capacitor/core @capacitor/cli @capacitor/android @capacitor/app @capacitor/status-bar @capacitor/splash-screen && npx cap add android && npx cap sync android",
+    ? "1. Sync Android shell & verify 60 FPS on physical Android device:\n   cd mobile-mvp && npx cap sync android && cd android && ./gradlew bundleRelease"
+    : "1. Initialize/sync Android shell & verify 60 FPS on physical Android device:\n   cd mobile-mvp && npm install --no-save @capacitor/core @capacitor/cli @capacitor/android @capacitor/app @capacitor/status-bar @capacitor/splash-screen && npx cap add android && npx cap sync android",
 );
 console.log(
-  "2. Generate high-res Play Store raster assets from mobile-mvp/assets/*.svg:\n   - 1024x1024 adaptive foreground/background PNGs + 2732x2732 light/dark splash PNGs\n   - 1024x500 Play Store feature graphic + 6 portrait phone screenshots (1080x2340)",
+  "2. Host static legal URLs over HTTPS & wire env vars:\n   npx vercel deploy mobile-mvp/dist --prod  # then set VITE_PRIVACY_POLICY_URL & VITE_DATA_DELETION_URL",
 );
 console.log(
-  "3. Physical Android device 60 FPS & UX verification:\n   - Verify 1-tap 5 PM pick above dock, edge-to-edge safe areas, light/dark status bar parity, and hardware back button closing Settings -> Focus Cook dialog -> Sheets/Duel -> Tonight -> Exit.",
-);
-console.log(
-  "4. Host real HTTPS Privacy Policy & Account Deletion URLs:\n   - Replace https://whatsfordinner.example.com/* via VITE_PRIVACY_POLICY_URL & VITE_DATA_DELETION_URL in local release env.",
-);
-console.log(
-  "5. Before flipping VITE_WFD_DATA_MODE=live, run staging RLS isolation audit (NEVER against prod):\n   SUPABASE_ENV=staging STAGING_SUPABASE_URL=... STAGING_SUPABASE_PUBLISHABLE_KEY=... STAGING_USER_A_EMAIL=... STAGING_USER_A_PASSWORD=... STAGING_USER_B_EMAIL=... STAGING_USER_B_PASSWORD=... node scripts/audit-rls-two-user-prefs.mjs",
-);
-console.log(
-  "6. Sign release .aab with your local (uncommitted) Play App Signing upload keystore and upload to Closed Testing.\n",
+  "3. Sign release .aab with your local (uncommitted) Play App Signing upload keystore;\n   before flipping VITE_WFD_DATA_MODE=live, run staging RLS audit (NEVER prod):\n   SUPABASE_ENV=staging STAGING_SUPABASE_URL=... STAGING_SUPABASE_PUBLISHABLE_KEY=... STAGING_USER_A_EMAIL=... STAGING_USER_A_PASSWORD=... STAGING_USER_B_EMAIL=... STAGING_USER_B_PASSWORD=... node scripts/audit-rls-two-user-prefs.mjs\n",
 );
