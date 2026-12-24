@@ -12,7 +12,20 @@
   width: 100%;
   height: clamp(149px, 43vw, 182px);
   background: #bfe3ca;
-  box-shadow: 0 3px 7px #45221418;
+  box-shadow:
+    inset 0 1px 0 #fff7e0a8,
+    inset 0 -2px 6px #45221426,
+    0 6px 18px #45221422;
+}
+.hearth::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 1px #ffffff38,
+    inset 0 -10px 22px #2b130a1c;
 }
 .picks-heading .hearth {
   margin-top: 6px;
@@ -124,7 +137,8 @@
     );
   box-shadow:
     inset 0 0 0 1.5px #ffdc8b91,
-    inset 0 2px 3px #fffc;
+    inset 0 2px 4px #fffd,
+    0 10px 22px #49250d1a;
   transform: translateZ(11px);
 }
 .foil .nook {

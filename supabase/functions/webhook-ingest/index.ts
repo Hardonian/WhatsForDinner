@@ -49,7 +49,17 @@ serve(async (req) => {
     // Use service role for writes
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
+    const MAX_WEBHOOK_BYTES = 262_144;
     const body = await req.text();
+    if (new TextEncoder().encode(body).length > MAX_WEBHOOK_BYTES) {
+      return new Response(
+        JSON.stringify({ error: "Webhook payload too large" }),
+        {
+          status: 413,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        }
+      );
+    }
     let payload: unknown;
     try {
       payload = JSON.parse(body);

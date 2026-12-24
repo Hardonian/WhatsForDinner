@@ -187,6 +187,17 @@ export function PantryScreen({
     const file = event.target.files?.[0];
     if (!file) return;
     setScanError(null);
+    if (file.type && !file.type.startsWith("image/")) {
+      setScanError("Please select an image file (JPG, PNG, or WebP).");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+    const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+    if (file.size > MAX_IMAGE_BYTES) {
+      setScanError("Photo is larger than 10 MB. Try a smaller image or manual add.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
     setScanning(true);
     try {
       const base64 = await readFileAsBase64(file);

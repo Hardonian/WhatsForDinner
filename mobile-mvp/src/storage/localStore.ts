@@ -7,6 +7,11 @@ import type {
   TasteProfile,
 } from "../contracts/types.ts";
 import { createEmptyPreferenceLearning } from "../domain/recipes.ts";
+import {
+  recordStorageRecovery,
+  recordStorageWriteError,
+  resetRuntimeHealth,
+} from "../monitors/runtimeGuard.ts";
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -78,6 +83,7 @@ function safeReadJson<T>(storage: StorageLike, key: string, fallback: T): T {
     if (!raw) return fallback;
     return JSON.parse(raw) as T;
   } catch {
+    recordStorageRecovery();
     return fallback;
   }
 }
@@ -86,18 +92,64 @@ function safeWriteJson(storage: StorageLike, key: string, value: unknown): void 
   try {
     storage.setItem(key, JSON.stringify(value));
   } catch {
+    recordStorageWriteError();
     // Storage quota or restricted mode; degrade gracefully without crashing UI.
   }
+}
+
+function isValidPersistedMockState(value: unknown): value is PersistedMockState {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Record<string, unknown>;
+  if (!Array.isArray(candidate.pantry) || !Array.isArray(candidate.lists)) {
+    return false;
+  }
+  if (
+    typeof candidate.sequence !== "number" ||
+    !Number.isFinite(candidate.sequence) ||
+    typeof candidate.deleted !== "boolean"
+  ) {
+    return false;
+  }
+  if (candidate.profile !== null && typeof candidate.profile !== "object") {
+    return false;
+  }
+  return true;
 }
 
 export function loadMockState(
   storage: StorageLike = getDefaultStorage(),
 ): PersistedMockState | null {
-  return safeReadJson<PersistedMockState | null>(
-    storage,
-    STORAGE_KEYS.mockState,
-    null,
+  const loaded = safeReadJson<unknown>(storage, STORAGE_KEYS.mockState, null);
+  if (loaded === null) return null;
+  if (!isValidPersistedMockState(loaded)) {
+    recordStorageRecovery();
+    return null;
+  }
+  const pantry = loaded.pantry.filter(
+    (item): item is Ingredient =>
+      Boolean(item) &&
+      typeof item.id === "number" &&
+      Number.isFinite(item.id) &&
+      typeof item.ingredient === "string" &&
+      item.ingredient.trim().length > 0 &&
+      (item.quantity === null ||
+        (typeof item.quantity === "number" && Number.isFinite(item.quantity))),
   );
+  const lists = loaded.lists.filter(
+    (list): list is ShoppingList =>
+      Boolean(list) &&
+      typeof list.id === "string" &&
+      Array.isArray(list.items) &&
+      typeof list.updated_at === "string",
+  );
+  if (pantry.length !== loaded.pantry.length || lists.length !== loaded.lists.length) {
+    recordStorageRecovery();
+  }
+  return {
+    ...loaded,
+    pantry,
+    lists,
+  };
 }
 
 export function saveMockState(
@@ -203,5 +255,22 @@ export function wipeAllLocalData(
   for (const key of keysToRemove) {
     storage.removeItem(key);
   }
+  if (typeof window !== "undefined") {
+    try {
+      const sessionKeys: string[] = [];
+      for (let i = 0; i < window.sessionStorage.length; i += 1) {
+        const key = window.sessionStorage.key(i);
+        if (key && key.startsWith(STORAGE_PREFIX)) {
+          sessionKeys.push(key);
+        }
+      }
+      for (const key of sessionKeys) {
+        window.sessionStorage.removeItem(key);
+      }
+    } catch {
+      /* Session storage may be restricted in private browsing. */
+    }
+  }
+  resetRuntimeHealth();
   return keysToRemove;
 }

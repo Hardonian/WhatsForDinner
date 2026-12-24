@@ -3,6 +3,10 @@ import { HearthEffects } from "./hearthEffects";
 import { sound } from "../audio/sound";
 import { frameBudget } from "./frameBudget";
 import { createHearth } from "./hearthRenderer";
+import {
+  recordContextLoss,
+  reportRendererState,
+} from "../monitors/runtimeGuard";
 
 export default function Diorama({ celebrate }: { celebrate: boolean }) {
   const host = useRef<HTMLButtonElement>(null);
@@ -47,14 +51,28 @@ export default function Diorama({ celebrate }: { celebrate: boolean }) {
       last = 0,
       visible = false,
       lost = false,
-      warmed = false;
-    const budget = frameBudget();
+      warmed = false,
+      warmupStart = 0,
+      lastDraws = 0;
+    const budget = frameBudget(({ fps, p95Ms, low }) => {
+      reportRendererState(
+        {
+          rendererMode: "webgl2",
+          qualityTier: low ? "half" : "full",
+          fps,
+          p95FrameMs: p95Ms,
+          drawCalls: lastDraws,
+        },
+        900,
+      );
+    });
     function render(now: number) {
       const { counter, outfit, rescues, stamps } = state.current;
       // Some drivers compile on the first draw. Leave the SVG in place until
       // that draw completes, before starting the 1.2 second celebration.
       if (!warmed) {
-        scene.draw(0, counter, outfit, rescues, stamps);
+        warmupStart = now;
+        lastDraws = scene.draw(0, counter, outfit, rescues, stamps);
         warmed = true;
         frame = requestAnimationFrame(render);
         return;
@@ -62,9 +80,17 @@ export default function Diorama({ celebrate }: { celebrate: boolean }) {
       const dt = last ? Math.min((now - last) / 1000, 0.05) : 1 / 60;
       const fade = budget(last ? now - last : 0);
       if (fade === 0 && !button.dataset.budget) button.dataset.budget = "half";
+      if (!button.dataset.ready) {
+        button.dataset.ready = "true";
+        reportRendererState({
+          rendererMode: "webgl2",
+          qualityTier: "full",
+          warmupMs: Math.max(0, Math.round(now - warmupStart)),
+          drawCalls: lastDraws,
+        });
+      }
       last = now;
-      if (!button.dataset.ready) button.dataset.ready = "true";
-      scene.draw(dt, counter, outfit, rescues, stamps, fade);
+      lastDraws = scene.draw(dt, counter, outfit, rescues, stamps, fade);
       frame = requestAnimationFrame(render);
     }
     const update = () => {
@@ -92,6 +118,7 @@ export default function Diorama({ celebrate }: { celebrate: boolean }) {
     function onLoss() {
       lost = true;
       update();
+      recordContextLoss();
       fail(true);
     }
     canvas.addEventListener("webglcontextlost", onLoss);

@@ -2,8 +2,10 @@ import { lazy, Suspense, useContext, useEffect, useId, useState } from "react";
 import "./hearth.css";
 import { sound } from "../audio/sound";
 import { Braise } from "./Braise";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { HearthEffects } from "./hearthEffects";
 import { counters } from "../domain/hearth";
+import { reportRendererState } from "../monitors/runtimeGuard";
 
 const Diorama = lazy(() =>
   import("./Diorama").catch(() => ({
@@ -183,13 +185,22 @@ function KitchenWindow() {
 }
 
 export function Hearth({ celebrate = false }: { celebrate?: boolean }) {
-  const { counter, outfit, rescues, flat } = useContext(HearthEffects)!;
+  const { counter, outfit, rescues, flat, reduced, fail } =
+    useContext(HearthEffects)!;
   const [load, setLoad] = useState(celebrate);
   useEffect(() => {
-    if (flat || load) return;
+    if (flat) {
+      reportRendererState({
+        rendererMode: reduced ? "reduced-motion" : "svg-fallback",
+        qualityTier: "flat",
+        fps: 0,
+      });
+      return;
+    }
+    if (load) return;
     const frame = requestAnimationFrame(() => setLoad(true));
     return () => cancelAnimationFrame(frame);
-  }, [flat, load]);
+  }, [flat, load, reduced]);
   return (
     <div
       className="hearth"
@@ -208,9 +219,11 @@ export function Hearth({ celebrate = false }: { celebrate?: boolean }) {
         />
       )}
       {!flat && load && (
-        <Suspense fallback={null}>
-          <Diorama celebrate={celebrate} />
-        </Suspense>
+        <ErrorBoundary scope="widget" onError={() => fail(true)}>
+          <Suspense fallback={null}>
+            <Diorama celebrate={celebrate} />
+          </Suspense>
+        </ErrorBoundary>
       )}
     </div>
   );

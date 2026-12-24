@@ -29,40 +29,125 @@ interface SearchResult {
   namespace: string;
 }
 
+const MAX_QUERY_LENGTH = 500;
+const MAX_RESULTS_LIMIT = 50;
+const NAMESPACE_RE = /^[a-zA-Z0-9_-]{1,64}$/;
+
+/**
+ * Strips all PostgREST filter syntax metacharacters so user keywords
+ * can never inject arbitrary `.or()` filter predicates.
+ */
+function sanitizeKeywordTokens(rawQuery: string): string[] {
+  return rawQuery
+    .toLowerCase()
+    .split(/\s+/)
+    .map((word) => word.replace(/[^a-z0-9-]/g, ""))
+    .filter((word) => word.length > 2)
+    .slice(0, 12);
+}
+
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
 
-  try {
-    const { query, namespace, limit = 10, threshold = 0.7, includeMetadata = true }: SearchRequest = await req.json();
+  if (req.method !== 'POST') {
+    return new Response(
+      JSON.stringify({ error: 'Method Not Allowed' }),
+      {
+        status: 405,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      }
+    );
+  }
 
-    if (!query) {
+  try {
+    // Authenticate caller before invoking paid OpenAI embedding calls
+    const authorization = req.headers.get('authorization') ?? '';
+    const bearerMatch = /^Bearer\s+(\S+)$/i.exec(authorization);
+    if (!bearerMatch) {
       return new Response(
-        JSON.stringify({ error: 'Query is required' }),
-        { 
-          status: 400, 
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+        JSON.stringify({ error: 'Authentication required' }),
+        {
+          status: 401,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         }
       );
     }
 
-    // Initialize Supabase client
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_ANON_KEY') ?? '',
       {
         global: {
-          headers: { Authorization: req.headers.get('Authorization')! },
+          headers: { Authorization: authorization },
         },
       }
     );
 
+    const { data: { user }, error: authError } = await supabaseClient.auth.getUser(bearerMatch[1]);
+    if (authError || !user) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid session' }),
+        {
+          status: 401,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        }
+      );
+    }
+
+    const body: SearchRequest = await req.json().catch(() => ({} as SearchRequest));
+    const rawQuery = typeof body?.query === 'string' ? body.query.trim() : '';
+
+    if (!rawQuery) {
+      return new Response(
+        JSON.stringify({ error: 'Query is required' }),
+        {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        }
+      );
+    }
+
+    if (rawQuery.length > MAX_QUERY_LENGTH) {
+      return new Response(
+        JSON.stringify({ error: `Query exceeds maximum length of ${MAX_QUERY_LENGTH} characters` }),
+        {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        }
+      );
+    }
+
+    const namespace =
+      typeof body.namespace === 'string' && body.namespace.trim().length > 0
+        ? body.namespace.trim()
+        : undefined;
+    if (namespace && !NAMESPACE_RE.test(namespace)) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid namespace format' }),
+        {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        }
+      );
+    }
+
+    const limit =
+      typeof body.limit === 'number' && Number.isFinite(body.limit)
+        ? Math.max(1, Math.min(MAX_RESULTS_LIMIT, Math.trunc(body.limit)))
+        : 10;
+    const threshold =
+      typeof body.threshold === 'number' && Number.isFinite(body.threshold)
+        ? Math.max(0, Math.min(1, body.threshold))
+        : 0.7;
+    const includeMetadata = body.includeMetadata !== false;
+
     // Perform hybrid search (semantic + keyword)
     const results = await performHybridSearch(
       supabaseClient,
-      query,
+      rawQuery,
       namespace,
       limit,
       threshold,
@@ -71,10 +156,10 @@ serve(async (req) => {
 
     return new Response(
       JSON.stringify({
-        query,
+        query: rawQuery,
         results,
         total: results.length,
-        namespace: namespace || 'all'
+        namespace: namespace || 'all',
       }),
       {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -84,15 +169,14 @@ serve(async (req) => {
 
   } catch (error) {
     logger.error('Search error:', { error });
-    
+
     return new Response(
-      JSON.stringify({ 
+      JSON.stringify({
         error: 'Internal server error',
-        details: error.message 
       }),
-      { 
-        status: 500, 
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+      {
+        status: 500,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       }
     );
   }
@@ -213,14 +297,14 @@ async function performKeywordSearch(
   limit: number
 ): Promise<SearchResult[]> {
   try {
-    // Split query into keywords
-    const keywords = query.toLowerCase().split(/\s+/).filter(word => word.length > 2);
-    
+    // Sanitize keywords strictly to prevent PostgREST `.or()` filter injection
+    const keywords = sanitizeKeywordTokens(query);
+
     if (keywords.length === 0) {
       return [];
     }
 
-    // Build keyword search query
+    // Build keyword search query with sanitized alphanumeric tokens only
     let keywordQuery = supabaseClient
       .from('ai_embeddings')
       .select('id, content, metadata, namespace')

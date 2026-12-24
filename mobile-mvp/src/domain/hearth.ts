@@ -17,6 +17,10 @@ import {
   isRecognizedAllergen,
 } from "./recipes.ts";
 import { STORAGE_PREFIX, getDefaultStorage } from "../storage/localStore.ts";
+import {
+  recordStorageRecovery,
+  recordStorageWriteError,
+} from "../monitors/runtimeGuard.ts";
 
 export const branches = [
   "15-Min Sprint",
@@ -147,7 +151,55 @@ export function readPlaybox(storage = getDefaultStorage()): Playbox {
           ...diffRecipeIngredients(r, []),
         }));
     }
-    if (!saved.pins || typeof saved.pins !== "object") saved.pins = {};
+    if (!saved.pins || typeof saved.pins !== "object") {
+      saved.pins = {};
+    } else {
+      const cleanPins: Record<string, DinnerPick> = {};
+      for (const [day, pick] of Object.entries(saved.pins)) {
+        if (
+          days.includes(day) &&
+          pick &&
+          typeof pick === "object" &&
+          typeof pick.id === "string" &&
+          typeof pick.title === "string" &&
+          Array.isArray(pick.ingredients) &&
+          Array.isArray(pick.allergen_flags) &&
+          Array.isArray(pick.dietary_flags)
+        ) {
+          cleanPins[day] = pick;
+        } else {
+          recordStorageRecovery();
+        }
+      }
+      saved.pins = cleanPins;
+    }
+    if (
+      saved.theme !== "light" &&
+      saved.theme !== "dark" &&
+      saved.theme !== "system"
+    ) {
+      saved.theme = initial.theme;
+      recordStorageRecovery();
+    }
+    saved.reduced = Boolean(saved.reduced);
+    if (
+      typeof saved.counter !== "number" ||
+      !Number.isInteger(saved.counter) ||
+      saved.counter < 0 ||
+      saved.counter >= counters.length
+    ) {
+      saved.counter = 0;
+      recordStorageRecovery();
+    }
+    if (
+      typeof saved.outfit !== "number" ||
+      !Number.isInteger(saved.outfit) ||
+      saved.outfit < 0 ||
+      saved.outfit >= outfits.length
+    ) {
+      saved.outfit = 0;
+      recordStorageRecovery();
+    }
     saved.fridgeItems = Array.isArray(data.fridgeItems)
       ? data.fridgeItems
           .filter(
@@ -193,6 +245,7 @@ export function readPlaybox(storage = getDefaultStorage()): Playbox {
     saved.quiet = saved.quiet !== false;
     return saved;
   } catch {
+    recordStorageRecovery();
     return initial;
   }
 }
@@ -200,6 +253,7 @@ export function savePlaybox(data: Playbox, storage = getDefaultStorage()) {
   try {
     storage.setItem(key, JSON.stringify(data));
   } catch {
+    recordStorageWriteError();
     /* Keep playing in memory if storage is unavailable. */
   }
 }

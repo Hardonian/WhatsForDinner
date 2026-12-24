@@ -35,17 +35,36 @@ serve(async (req) => {
     });
   }
 
-  const payload = await req.json().catch(() => ({}));
-  const { user_id: requestedUserId, session_id, app = "web", type, path, meta } = payload || {};
+  const MAX_BODY_BYTES = 65_536;
+  const rawBody = await req.text().catch(() => "");
+  if (new TextEncoder().encode(rawBody).length > MAX_BODY_BYTES) {
+    return new Response(
+      JSON.stringify({ error: "Payload too large" }),
+      { status: 413, headers: { ...corsHeaders, "content-type": "application/json" } }
+    );
+  }
+  let payload: Record<string, unknown> = {};
+  try {
+    const parsed = rawBody ? JSON.parse(rawBody) : {};
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      payload = parsed as Record<string, unknown>;
+    }
+  } catch {
+    return new Response(
+      JSON.stringify({ error: "Invalid JSON payload" }),
+      { status: 400, headers: { ...corsHeaders, "content-type": "application/json" } }
+    );
+  }
+  const { user_id: requestedUserId, session_id, app = "web", type, path, meta } = payload;
 
   if (requestedUserId && requestedUserId !== user.id) {
     return new Response(JSON.stringify({ error: "User ID does not match session" }), {
       status: 403, headers: { ...corsHeaders, "content-type": "application/json" },
     });
   }
-  if (!type) {
+  if (typeof type !== "string" || !type.trim() || type.length > 128) {
     return new Response(
-      JSON.stringify({ error: "Missing required field: type" }),
+      JSON.stringify({ error: "Missing or invalid required field: type" }),
       { status: 400, headers: { ...corsHeaders, "content-type": "application/json" } }
     );
   }

@@ -102,13 +102,41 @@ for (const icon of manifest.icons ?? []) {
   }
 }
 
+// Verify security meta & SW precache completeness
+const html = fs.readFileSync(path.join(distDir, "index.html"), "utf8");
+const swText = fs.readFileSync(path.join(distDir, "sw.js"), "utf8");
+let guardrailHits = 0;
+if (!html.includes('name="referrer"')) {
+  console.error("GUARDRAIL FAIL: dist/index.html missing referrer policy meta tag");
+  guardrailHits++;
+}
+for (const f of files) {
+  const rel = "/" + path.relative(distDir, f).replace(/\\/g, "/");
+  if (rel === "/sw.js" || rel.endsWith(".map")) continue;
+  if (!swText.includes(rel)) {
+    console.error(`GUARDRAIL FAIL: dist/sw.js does not precache ${rel}`);
+    guardrailHits++;
+  }
+}
+
+// Enforce gzip size budgets to prevent bundle bloat
+const totalGzipKb = totalGzip / 1024;
+const BUDGET_TOTAL_GZIP_KB = 210;
+if (totalGzipKb > BUDGET_TOTAL_GZIP_KB) {
+  console.error(
+    `BUDGET FAIL: total dist gzip ${totalGzipKb.toFixed(2)} kB > ${BUDGET_TOTAL_GZIP_KB} kB`,
+  );
+  guardrailHits++;
+}
+
 console.log("\n=== SECURITY & ASSET SCAN ===");
 console.log(`Secret / private token hits:  ${secretHits}`);
 console.log(`External image URL hits:      ${extImgHits}`);
 console.log(`Missing manifest icon hits:   ${missingLocalAssets}`);
 console.log(`Third-party IP term hits:     ${ipHits}`);
+console.log(`Guardrail / budget failures:  ${guardrailHits}`);
 
-if (secretHits || extImgHits || missingLocalAssets || ipHits) {
+if (secretHits || extImgHits || missingLocalAssets || ipHits || guardrailHits) {
   process.exit(1);
 }
-console.log("✔ dist/ passed zero-secret, zero-broken-asset, and IP-hygiene scan.");
+console.log("✔ dist/ passed zero-secret, zero-broken-asset, budget, SW precache, and IP-hygiene scan.");

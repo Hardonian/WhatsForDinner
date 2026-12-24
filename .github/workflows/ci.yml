@@ -63,9 +63,9 @@ jobs:
       - name: Run ${{ matrix.name }}
         run: ${{ matrix.command }}
 
-      - name: Test event ingestion authorization
+      - name: Test edge function security and authorization
         if: matrix.name == 'Unit tests'
-        run: node --test supabase/functions/ingest-events/index.test.mjs supabase/functions/webhook-ingest/index.test.mjs
+        run: node --test supabase/functions/ingest-events/index.test.mjs supabase/functions/webhook-ingest/index.test.mjs supabase/functions/search-ai/index.test.mjs
 
   mobile-mvp:
     name: Standalone mobile MVP

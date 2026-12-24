@@ -12,6 +12,10 @@ import type {
   TasteProfileInput,
   UpdateShoppingList,
 } from "../contracts/types.ts";
+import {
+  recordAdapterCall,
+  recordContractRejection,
+} from "../monitors/runtimeGuard.ts";
 import { wipeAllLocalData } from "../storage/localStore.ts";
 import {
   MobileError,
@@ -19,38 +23,85 @@ import {
   type MobileDataAdapter,
 } from "./types.ts";
 
+const MAX_SCAN_BASE64_CHARS = 14_000_000; // ~10 MB raw image upper bound
+const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
+
+function rejectContract(message: string): never {
+  recordContractRejection();
+  throw new MobileError(502, message);
+}
+
 /**
  * A live picks response is only usable when every pick carries explicit
- * allergen metadata (and dietary flags) as string arrays. A pick without
- * `allergen_flags` is rejected rather than rendered as if it had no allergens.
+ * allergen metadata (and dietary flags) as non-blank string arrays plus valid
+ * recipe structure. A pick without complete metadata is rejected fail-closed.
  */
 function assertUsablePicksResponse(
   response: GenerateDinnerPicksResponse,
 ): GenerateDinnerPicksResponse {
   if (!response || (response.status !== "ok" && response.status !== "insufficient_matches")) {
-    throw new MobileError(502, "Malformed generate_dinner_picks response");
+    rejectContract("Malformed generate_dinner_picks response");
   }
   if (response.status === "insufficient_matches") {
     if (!Array.isArray(response.picks) || response.picks.length !== 0) {
-      throw new MobileError(502, "Malformed insufficient_matches response");
+      rejectContract("Malformed insufficient_matches response");
     }
     return response;
   }
   if (!Array.isArray(response.picks) || response.picks.length !== 3) {
-    throw new MobileError(502, "generate_dinner_picks must return exactly 3 picks");
+    rejectContract("generate_dinner_picks must return exactly 3 picks");
   }
   for (const pick of response.picks) {
     if (
       !pick ||
+      typeof pick.id !== "string" ||
+      !pick.id.trim() ||
+      typeof pick.title !== "string" ||
+      !pick.title.trim() ||
+      typeof pick.cook_time_minutes !== "number" ||
+      !Number.isFinite(pick.cook_time_minutes) ||
+      pick.cook_time_minutes <= 0 ||
+      !Array.isArray(pick.ingredients) ||
+      pick.ingredients.length === 0 ||
+      pick.ingredients.some((i) => typeof i !== "string" || !i.trim()) ||
+      !Array.isArray(pick.steps) ||
+      pick.steps.some((s) => typeof s !== "string") ||
+      !Array.isArray(pick.matched_ingredients) ||
+      pick.matched_ingredients.some((m) => typeof m !== "string") ||
+      !Array.isArray(pick.missing_items) ||
+      pick.missing_items.some(
+        (m) =>
+          !m ||
+          typeof m.title !== "string" ||
+          !m.title.trim() ||
+          typeof m.qty !== "number" ||
+          !Number.isFinite(m.qty) ||
+          typeof m.unit !== "string",
+      ) ||
       !Array.isArray(pick.allergen_flags) ||
-      pick.allergen_flags.some((flag) => typeof flag !== "string") ||
-      !Array.isArray(pick.dietary_flags)
+      pick.allergen_flags.some(
+        (flag) => typeof flag !== "string" || !flag.trim(),
+      ) ||
+      !Array.isArray(pick.dietary_flags) ||
+      pick.dietary_flags.some((flag) => typeof flag !== "string" || !flag.trim())
     ) {
-      throw new MobileError(
-        502,
+      rejectContract(
         "Pick is missing allergen metadata; refusing to treat it as safe",
       );
     }
+  }
+  return response;
+}
+
+function assertUsableScanResponse(
+  response: ScanPantryResponse,
+): ScanPantryResponse {
+  if (
+    !response ||
+    response.success !== true ||
+    !Array.isArray(response.detectedItems)
+  ) {
+    rejectContract("Malformed scan-pantry response");
   }
   return response;
 }
@@ -60,6 +111,7 @@ export interface LiveAdapterOptions {
   publishableKey: string;
   accessToken: () => Promise<string>;
   fetchImpl?: typeof fetch;
+  timeoutMs?: number;
 }
 
 /**
@@ -72,6 +124,7 @@ export function createLiveAdapter(
 ): MobileDataAdapter {
   const origin = options.url.replace(/\/+$/, "");
   const fetcher = options.fetchImpl ?? fetch;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
   let deleted = false;
 
   async function call<T>(
@@ -83,21 +136,56 @@ export function createLiveAdapter(
     if (deleted) {
       throw new MobileError(401, "Account deleted; session invalidated");
     }
-    const token = await options.accessToken();
-    const res = await fetcher(origin + path, {
-      method,
-      headers: {
-        apikey: options.publishableKey,
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-        Prefer: prefer,
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    const token = (await options.accessToken()).trim();
+    if (!token) {
+      throw new MobileError(401, "Missing active session token");
+    }
+    const started = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const controller =
+      typeof AbortController !== "undefined" ? new AbortController() : undefined;
+    const timer =
+      controller && timeoutMs > 0
+        ? setTimeout(() => controller.abort(), timeoutMs)
+        : undefined;
+
+    let res: Response;
+    try {
+      res = await fetcher(origin + path, {
+        method,
+        headers: {
+          apikey: options.publishableKey,
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          Prefer: prefer,
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+    } catch (err) {
+      const elapsed =
+        (typeof performance !== "undefined" ? performance.now() : Date.now()) -
+        started;
+      const timedOut =
+        err instanceof Error &&
+        (err.name === "AbortError" || err.name === "TimeoutError");
+      recordAdapterCall(elapsed, timedOut ? "timeout" : "error");
+      throw new MobileError(
+        timedOut ? 504 : 503,
+        timedOut ? "Request timed out" : "Network request failed",
+      );
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
+
+    const elapsed =
+      (typeof performance !== "undefined" ? performance.now() : Date.now()) -
+      started;
 
     if (!res.ok) {
+      recordAdapterCall(elapsed, "error");
       throw new MobileError(res.status, `Request failed with HTTP ${res.status}`);
     }
+    recordAdapterCall(elapsed, "ok");
     if (res.status === 204) {
       return undefined as T;
     }
@@ -148,8 +236,17 @@ export function createLiveAdapter(
     clearTaste: () =>
       call<TasteProfile[]>(`${prefsBase}?user_id=not.is.null`, "DELETE", undefined),
 
-    scan: (input: ScanPantryRequest) =>
-      call<ScanPantryResponse>("/functions/v1/scan-pantry", "POST", input),
+    scan: async (input: ScanPantryRequest) => {
+      if (!input.imageBase64 || input.imageBase64.trim().length < 4) {
+        throw new MobileError(422, "Image payload required for scan");
+      }
+      if (input.imageBase64.length > MAX_SCAN_BASE64_CHARS) {
+        throw new MobileError(413, "Image payload exceeds 10 MB safety limit");
+      }
+      return assertUsableScanResponse(
+        await call<ScanPantryResponse>("/functions/v1/scan-pantry", "POST", input),
+      );
+    },
 
     confirmScan: (items: DetectedIngredient[]) => {
       const rows = reviewedItems(items);

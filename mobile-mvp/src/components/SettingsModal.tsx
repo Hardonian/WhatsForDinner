@@ -1,5 +1,6 @@
 import type { Playbox, Update } from "../domain/hearth";
 import {
+  Activity,
   AlertTriangle,
   Camera,
   Database,
@@ -11,6 +12,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import type { DataMode, LocalPreferenceLearning } from "../contracts/types.ts";
+import { useRuntimeHealth } from "../monitors/runtimeGuard.ts";
 
 interface SettingsModalProps {
   box: Playbox;
@@ -45,6 +47,7 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const health = useRuntimeHealth();
 
   if (!open) return null;
 
@@ -206,6 +209,54 @@ export function SettingsModal({
               </a>
             </div>
           </section>
+
+          {/* System Health & Safeguards Monitor (Privacy-Safe, Zero PII) */}
+          <details className="rounded-2xl border border-line bg-surface p-3.5">
+            <summary className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 text-sm font-bold text-ink">
+              <span className="flex items-center gap-2">
+                <Activity className="h-4 w-4 text-herb" aria-hidden="true" />
+                <span>System Health &amp; Safeguards</span>
+              </span>
+              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-900">
+                {health.online ? "Healthy" : "Offline"}
+              </span>
+            </summary>
+            <dl className="mt-2.5 grid grid-cols-2 gap-2 border-t border-line pt-2.5 text-xs">
+              <div className="rounded-xl bg-paper p-2">
+                <dt className="text-muted">3D Renderer</dt>
+                <dd className="mt-0.5 font-bold text-ink">
+                  {health.rendererMode} ({health.qualityTier})
+                </dd>
+              </div>
+              <div className="rounded-xl bg-paper p-2">
+                <dt className="text-muted">Frame Pacing</dt>
+                <dd className="mt-0.5 font-bold text-ink">
+                  {health.fps > 0
+                    ? `${health.fps} fps · p95 ${health.p95FrameMs} ms`
+                    : "Static / SVG"}
+                </dd>
+              </div>
+              <div className="rounded-xl bg-paper p-2">
+                <dt className="text-muted">Allergen Gate</dt>
+                <dd className="mt-0.5 font-bold text-ink">
+                  {health.allergenChecks} checks · {health.allergenBlocks} blocked
+                </dd>
+              </div>
+              <div className="rounded-xl bg-paper p-2">
+                <dt className="text-muted">Storage &amp; Guards</dt>
+                <dd className="mt-0.5 font-bold text-ink">
+                  {health.storageWriteErrors === 0 &&
+                  health.boundaryRecoveries === 0
+                    ? "Nominal"
+                    : `${health.storageWriteErrors} write / ${health.boundaryRecoveries} fault`}
+                </dd>
+              </div>
+            </dl>
+            <p className="mt-2 text-[11px] leading-relaxed text-muted">
+              Diagnostics are anonymous on-device counters only. No ingredients,
+              allergies, or photos are ever recorded.
+            </p>
+          </details>
 
           {/* Local Preference Weights */}
           <section className="rounded-2xl border border-line bg-surface p-3.5">

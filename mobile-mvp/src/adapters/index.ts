@@ -28,6 +28,33 @@ export interface AdapterResolution {
   dataDeletionUrl: string;
 }
 
+const DEFAULT_PRIVACY_URL = "https://whatsfordinner.example.com/privacy";
+const DEFAULT_DELETION_URL = "https://whatsfordinner.example.com/delete-account";
+
+/**
+ * Rejects dangerous URL schemes (javascript:, data:, vbscript:, insecure remote http:)
+ * before rendering external links or targeting Supabase endpoints.
+ */
+export function sanitizeExternalUrl(
+  raw: string | undefined,
+  fallback: string,
+): string {
+  const candidate = raw?.trim();
+  if (!candidate) return fallback;
+  try {
+    const parsed = new URL(candidate);
+    const isLocalHttp =
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
+    if (parsed.protocol === "https:" || isLocalHttp) {
+      return parsed.toString().replace(/\/+$/, "");
+    }
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 /**
  * Single env toggle factory:
  * - Default: offline prototype mode (`mock`)
@@ -44,15 +71,18 @@ export function resolveDataAdapter(
   const requestedMode: DataMode =
     env.VITE_WFD_DATA_MODE?.trim().toLowerCase() === "live" ? "live" : "mock";
 
-  const privacyPolicyUrl =
-    env.VITE_PRIVACY_POLICY_URL?.trim() ||
-    "https://whatsfordinner.example.com/privacy";
-  const dataDeletionUrl =
-    env.VITE_DATA_DELETION_URL?.trim() ||
-    "https://whatsfordinner.example.com/delete-account";
+  const privacyPolicyUrl = sanitizeExternalUrl(
+    env.VITE_PRIVACY_POLICY_URL,
+    DEFAULT_PRIVACY_URL,
+  );
+  const dataDeletionUrl = sanitizeExternalUrl(
+    env.VITE_DATA_DELETION_URL,
+    DEFAULT_DELETION_URL,
+  );
 
   if (requestedMode === "live") {
-    const url = env.VITE_SUPABASE_URL?.trim() ?? "";
+    const rawUrl = env.VITE_SUPABASE_URL?.trim() ?? "";
+    const url = sanitizeExternalUrl(rawUrl, "");
     const publishableKey = env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim() ?? "";
     const hasPlaceholder =
       !url ||

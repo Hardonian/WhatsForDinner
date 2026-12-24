@@ -37,7 +37,9 @@ import {
   type MobileDataAdapter,
 } from "./adapters/index.ts";
 import { BottomNav, type AppTab } from "./components/BottomNav.tsx";
+import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { SettingsModal } from "./components/SettingsModal.tsx";
+import { reportDataMode } from "./monitors/runtimeGuard.ts";
 import type {
   CookTimeFilter,
   DetectedIngredient,
@@ -239,6 +241,7 @@ export function App() {
   );
 
   useEffect(() => {
+    reportDataMode(adapter.mode);
     void hydrateFromAdapter(adapter, cookTimeFilter, localLearning);
     // Initial hydration when adapter instance changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -609,6 +612,7 @@ export function App() {
   const handleAddFridgeItem = (name: string, expiry: FridgeExpiryBucket) => {
     const trimmed = name.trim();
     if (!trimmed) return;
+    const previous = box.fridgeItems;
     const item: FridgeItem = {
       id:
         typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -620,7 +624,7 @@ export function App() {
     };
     const nextItems = [
       item,
-      ...box.fridgeItems.filter(
+      ...previous.filter(
         (existing) => existing.name.toLowerCase() !== trimmed.toLowerCase(),
       ),
     ];
@@ -630,9 +634,8 @@ export function App() {
       message: `Added ${trimmed} to Fridge Board`,
       undoLabel: "Undo",
       onUndo: () => {
-        const reverted = box.fridgeItems;
-        update({ fridgeItems: reverted });
-        void refreshPicks(adapter, cookTimeFilter, localLearning, reverted);
+        update({ fridgeItems: previous });
+        void refreshPicks(adapter, cookTimeFilter, localLearning, previous);
       },
     });
   };
@@ -720,8 +723,12 @@ export function App() {
     } finally {
       setBusy(false);
     }
-    setPantry(await adapter.pantry());
-    await refreshPicks(adapter, cookTimeFilter, localLearning);
+    try {
+      setPantry(await adapter.pantry());
+      await refreshPicks(adapter, cookTimeFilter, localLearning);
+    } catch {
+      showToast({ message: "Saved progress. Refresh pantry when back online." });
+    }
   };
   const effects = useHearthEffects(
     box,
@@ -903,22 +910,31 @@ export function App() {
                         ))}
                       </div>
                     )}
-                    <Suspense fallback={<p>Setting the table…</p>}>
-                      <Studio
-                        title={
-                          reward.names.length
-                            ? "Mystery Basket"
-                            : selectedPick!.title
-                        }
-                        ingredients={
-                          reward.names.length
-                            ? reward.names
-                            : selectedPick!.ingredients
-                        }
-                        settings={box.plating}
-                        update={update}
-                      />
-                    </Suspense>
+                    <ErrorBoundary
+                      scope="widget"
+                      fallback={
+                        <p>
+                          Plating Studio couldn’t load. Your stamps are saved.
+                        </p>
+                      }
+                    >
+                      <Suspense fallback={<p>Setting the table…</p>}>
+                        <Studio
+                          title={
+                            reward.names.length
+                              ? "Mystery Basket"
+                              : selectedPick!.title
+                          }
+                          ingredients={
+                            reward.names.length
+                              ? reward.names
+                              : selectedPick!.ingredients
+                          }
+                          settings={box.plating}
+                          update={update}
+                        />
+                      </Suspense>
+                    </ErrorBoundary>
                     <button
                       className="secondary"
                       onClick={() => {

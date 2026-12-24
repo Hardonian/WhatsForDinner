@@ -29,6 +29,9 @@ serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    return new Response("Method Not Allowed", { status: 405, headers: corsHeaders });
+  }
 
   const startTime = Date.now();
   const health: HealthCheck = {
@@ -88,11 +91,11 @@ serve(async (req) => {
       status,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
-  } catch (error) {
+  } catch {
     return new Response(
       JSON.stringify({
         ...health,
-        error: error.message,
+        error: "Health check failed",
       }),
       {
         status: 500,

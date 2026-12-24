@@ -1,3 +1,4 @@
+import { recordAllergenGate } from "../monitors/runtimeGuard.ts";
 import type {
   AllergenFlag,
   DinnerPick,
@@ -379,23 +380,307 @@ export const COMMON_ALLERGENS = [
   "shellfish",
 ] as const;
 
-/** Canonical allergen family map so aliases (e.g., milk/dairy, peanut/peanuts) are strictly excluded. */
+const FORBIDDEN_KEYS = new Set([
+  "__proto__",
+  "constructor",
+  "prototype",
+  "tostring",
+  "valueof",
+  "hasownproperty",
+]);
+
+/** Canonical allergen family map so aliases (e.g., milk/dairy, peanut/peanuts, tree nut/tree nuts) are strictly excluded. */
 const ALLERGEN_FAMILIES: Record<string, string[]> = {
-  dairy: ["dairy", "milk", "cheese", "parmesan", "mozzarella", "cheddar", "butter", "cream", "yogurt", "feta"],
-  milk: ["dairy", "milk", "cheese", "parmesan", "mozzarella", "cheddar", "butter", "cream", "yogurt", "feta"],
-  egg: ["egg", "eggs", "mayonnaise"],
-  eggs: ["egg", "eggs", "mayonnaise"],
-  fish: ["fish", "salmon", "tuna", "cod", "anchovy", "fish sauce"],
-  shellfish: ["shellfish", "shrimp", "prawn", "crab", "lobster", "clams", "mussels"],
-  peanut: ["peanut", "peanuts", "peanut butter", "peanut sauce"],
-  peanuts: ["peanut", "peanuts", "peanut butter", "peanut sauce"],
-  "tree nuts": ["tree nuts", "nuts", "almond", "almonds", "walnut", "walnuts", "cashew", "cashews", "pecan", "pecans", "pine nuts", "pistachio"],
-  nuts: ["tree nuts", "nuts", "almond", "almonds", "walnut", "walnuts", "cashew", "cashews", "pecan", "pecans", "pine nuts", "pistachio"],
-  wheat: ["wheat", "gluten", "pasta", "noodles", "bread", "flour", "couscous", "soy sauce"],
-  gluten: ["wheat", "gluten", "pasta", "noodles", "bread", "flour", "couscous", "soy sauce"],
-  soy: ["soy", "tofu", "edamame", "soy sauce", "tamari", "miso", "tempeh"],
-  sesame: ["sesame", "sesame oil", "tahini", "sesame seeds"],
+  dairy: [
+    "dairy",
+    "milk",
+    "cheese",
+    "parmesan",
+    "mozzarella",
+    "cheddar",
+    "butter",
+    "cream",
+    "yogurt",
+    "feta",
+    "whey",
+    "casein",
+    "ghee",
+    "ricotta",
+    "brie",
+    "gouda",
+    "sour cream",
+    "buttermilk",
+    "paneer",
+    "pecorino",
+    "lactose",
+  ],
+  milk: [
+    "dairy",
+    "milk",
+    "cheese",
+    "parmesan",
+    "mozzarella",
+    "cheddar",
+    "butter",
+    "cream",
+    "yogurt",
+    "feta",
+    "whey",
+    "casein",
+    "ghee",
+    "ricotta",
+    "brie",
+    "gouda",
+    "sour cream",
+    "buttermilk",
+    "paneer",
+    "pecorino",
+    "lactose",
+  ],
+  egg: ["egg", "eggs", "mayonnaise", "aioli", "meringue"],
+  eggs: ["egg", "eggs", "mayonnaise", "aioli", "meringue"],
+  fish: [
+    "fish",
+    "salmon",
+    "tuna",
+    "cod",
+    "anchovy",
+    "anchovies",
+    "fish sauce",
+    "sardine",
+    "trout",
+    "halibut",
+    "tilapia",
+    "mackerel",
+  ],
+  shellfish: [
+    "shellfish",
+    "shrimp",
+    "prawn",
+    "prawns",
+    "crab",
+    "lobster",
+    "clams",
+    "clam",
+    "mussels",
+    "mussel",
+    "scallop",
+    "scallops",
+    "oyster",
+    "oysters",
+    "oyster sauce",
+    "squid",
+    "calamari",
+    "octopus",
+    "crawfish",
+    "crayfish",
+    "crustacean",
+  ],
+  seafood: [
+    "fish",
+    "salmon",
+    "tuna",
+    "cod",
+    "anchovy",
+    "fish sauce",
+    "shellfish",
+    "shrimp",
+    "prawn",
+    "crab",
+    "lobster",
+    "clams",
+    "mussels",
+    "scallop",
+    "oyster",
+    "squid",
+    "calamari",
+  ],
+  peanut: ["peanut", "peanuts", "peanut butter", "peanut sauce", "peanut oil"],
+  peanuts: ["peanut", "peanuts", "peanut butter", "peanut sauce", "peanut oil"],
+  "tree nuts": [
+    "tree nuts",
+    "tree nut",
+    "nuts",
+    "nut",
+    "almond",
+    "almonds",
+    "walnut",
+    "walnuts",
+    "cashew",
+    "cashews",
+    "pecan",
+    "pecans",
+    "pine nuts",
+    "pine nut",
+    "pistachio",
+    "pistachios",
+    "hazelnut",
+    "hazelnuts",
+    "macadamia",
+    "brazil nut",
+    "chestnut",
+    "pesto",
+  ],
+  "tree nut": [
+    "tree nuts",
+    "tree nut",
+    "nuts",
+    "nut",
+    "almond",
+    "almonds",
+    "walnut",
+    "walnuts",
+    "cashew",
+    "cashews",
+    "pecan",
+    "pecans",
+    "pine nuts",
+    "pine nut",
+    "pistachio",
+    "pistachios",
+    "hazelnut",
+    "hazelnuts",
+    "macadamia",
+    "brazil nut",
+    "chestnut",
+    "pesto",
+  ],
+  nuts: [
+    "tree nuts",
+    "tree nut",
+    "nuts",
+    "nut",
+    "almond",
+    "almonds",
+    "walnut",
+    "walnuts",
+    "cashew",
+    "cashews",
+    "pecan",
+    "pecans",
+    "pine nuts",
+    "pine nut",
+    "pistachio",
+    "pistachios",
+    "hazelnut",
+    "hazelnuts",
+    "macadamia",
+    "brazil nut",
+    "chestnut",
+    "pesto",
+  ],
+  nut: [
+    "tree nuts",
+    "tree nut",
+    "nuts",
+    "nut",
+    "almond",
+    "almonds",
+    "walnut",
+    "walnuts",
+    "cashew",
+    "cashews",
+    "pecan",
+    "pecans",
+    "pine nuts",
+    "pine nut",
+    "pistachio",
+    "pistachios",
+    "hazelnut",
+    "hazelnuts",
+    "macadamia",
+    "brazil nut",
+    "chestnut",
+    "pesto",
+  ],
+  wheat: [
+    "wheat",
+    "gluten",
+    "pasta",
+    "noodles",
+    "bread",
+    "flour",
+    "couscous",
+    "soy sauce",
+    "barley",
+    "rye",
+    "spelt",
+    "seitan",
+    "breadcrumbs",
+    "panko",
+    "ramen",
+    "udon",
+    "orzo",
+    "farro",
+    "semolina",
+    "bulgur",
+  ],
+  gluten: [
+    "wheat",
+    "gluten",
+    "pasta",
+    "noodles",
+    "bread",
+    "flour",
+    "couscous",
+    "soy sauce",
+    "barley",
+    "rye",
+    "spelt",
+    "seitan",
+    "breadcrumbs",
+    "panko",
+    "ramen",
+    "udon",
+    "orzo",
+    "farro",
+    "semolina",
+    "bulgur",
+  ],
+  soy: [
+    "soy",
+    "soya",
+    "soybean",
+    "soybeans",
+    "tofu",
+    "edamame",
+    "soy sauce",
+    "tamari",
+    "shoyu",
+    "teriyaki",
+    "miso",
+    "tempeh",
+  ],
+  sesame: [
+    "sesame",
+    "sesame oil",
+    "tahini",
+    "sesame seeds",
+    "sesame seed",
+    "halva",
+    "gomashio",
+    "hummus",
+  ],
 };
+
+function resolveAllergenFamily(norm: string): string[] | null {
+  if (!norm || FORBIDDEN_KEYS.has(norm)) return null;
+  if (Object.hasOwn(ALLERGEN_FAMILIES, norm)) return ALLERGEN_FAMILIES[norm];
+  const singular = singularize(norm);
+  if (Object.hasOwn(ALLERGEN_FAMILIES, singular)) {
+    return ALLERGEN_FAMILIES[singular];
+  }
+  const plural = `${norm}s`;
+  if (Object.hasOwn(ALLERGEN_FAMILIES, plural)) {
+    return ALLERGEN_FAMILIES[plural];
+  }
+  for (const [familyKey, terms] of Object.entries(ALLERGEN_FAMILIES)) {
+    if (terms.some((term) => ingredientNamesMatch(term, norm))) {
+      return ALLERGEN_FAMILIES[familyKey];
+    }
+  }
+  return null;
+}
 
 export function normalizeToken(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, " ");
@@ -423,7 +708,8 @@ export function isRecognizedAllergen(
 ): boolean {
   const norm = normalizeToken(allergen);
   if (!norm) return true;
-  if (Object.hasOwn(ALLERGEN_FAMILIES, norm)) return true;
+  if (FORBIDDEN_KEYS.has(norm)) return false;
+  if (resolveAllergenFamily(norm)) return true;
   return catalog.some(
     (recipe) =>
       recipe.allergens.some((flag) => ingredientNamesMatch(flag, norm)) ||
@@ -433,7 +719,7 @@ export function isRecognizedAllergen(
 
 /**
  * Returns true if the recipe triggers ANY user allergen flag — via explicit allergen_flags,
- * family aliases (milk <-> dairy, peanut <-> peanuts, etc.), or ingredient names.
+ * family aliases (milk <-> dairy, peanut <-> peanuts, tree nut <-> walnuts, etc.), or ingredient names.
  */
 export function recipeMatchesAllergen(
   recipe: CatalogRecipe,
@@ -441,13 +727,12 @@ export function recipeMatchesAllergen(
 ): boolean {
   const norm = normalizeToken(allergen);
   if (!norm) return false;
+  if (FORBIDDEN_KEYS.has(norm)) return true;
   // Missing or malformed allergen/ingredient metadata can never be proven safe.
   if (!Array.isArray(recipe.allergens) || !Array.isArray(recipe.ingredients)) {
     return true;
   }
-  const familyTerms = Object.hasOwn(ALLERGEN_FAMILIES, norm)
-    ? ALLERGEN_FAMILIES[norm]
-    : [norm];
+  const familyTerms = resolveAllergenFamily(norm) ?? [norm];
 
   for (const term of familyTerms) {
     if (recipe.allergens.some((flag) => ingredientNamesMatch(flag, term))) {
@@ -581,11 +866,13 @@ export function generateDinnerPicksLocal(
   };
 
   if (!profile || !Array.isArray(profile.allergies)) {
+    recordAllergenGate(true);
     return empty;
   }
 
   const normDiet = normalizeToken(profile.diet ?? "none");
   if (!(SUPPORTED_DIETS as readonly string[]).includes(normDiet)) {
+    recordAllergenGate(true);
     return empty;
   }
 
@@ -600,11 +887,13 @@ export function generateDinnerPicksLocal(
   if (
     allergiesRaw.some((a) => typeof a !== "string" || !normalizeToken(a))
   ) {
+    recordAllergenGate(true);
     return empty;
   }
 
   // Fail closed on unrecognized allergen strings (parity with supabase/functions/_shared/picks.ts)
   if (allergies.some((flag) => !isRecognizedAllergen(flag, catalog))) {
+    recordAllergenGate(true);
     return empty;
   }
 
@@ -618,12 +907,20 @@ export function generateDinnerPicksLocal(
     if (excludedIds.has(recipe.id)) return false;
     // Recipes with missing allergen metadata are never surfaced, with or
     // without active allergies: their flags cannot be shown or trusted.
-    if (!Array.isArray(recipe.allergens)) return false;
-    if (!Array.isArray(recipe.ingredients)) return false;
-    if (!recipeMatchesDiet(recipe, normDiet)) return false;
-    if (allergies.some((flag) => recipeMatchesAllergen(recipe, flag))) {
+    if (!Array.isArray(recipe.allergens)) {
+      recordAllergenGate(true);
       return false;
     }
+    if (!Array.isArray(recipe.ingredients)) {
+      recordAllergenGate(true);
+      return false;
+    }
+    if (!recipeMatchesDiet(recipe, normDiet)) return false;
+    if (allergies.some((flag) => recipeMatchesAllergen(recipe, flag))) {
+      recordAllergenGate(true);
+      return false;
+    }
+    recordAllergenGate(false);
     return true;
   });
 
