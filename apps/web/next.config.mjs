@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 process.env.NEXT_PUBLIC_SUPABASE_URL =
   process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY =
@@ -7,6 +9,11 @@ process.env.SUPABASE_SERVICE_ROLE_KEY =
   process.env.SUPABASE_SERVICE_ROLE_KEY ||
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
+const authHelpersStubPath = fileURLToPath(
+  new URL('./stubs/auth-helpers-react.mjs', import.meta.url)
+);
+
+/** @type {import('next').NextConfig} */
 const nextConfig = {
   env: {
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -24,15 +31,26 @@ const nextConfig = {
     '@sendgrid/mail',
     '@whats-for-dinner/utils',
   ],
+
   experimental: {
     optimizePackageImports: [
       '@whats-for-dinner/ui',
       'lucide-react',
-      '@radix-ui/react-slot',
+      'recharts',
+      'framer-motion',
+      '@radix-ui/react-alert-dialog',
+      '@radix-ui/react-avatar',
+      '@radix-ui/react-checkbox',
+      '@radix-ui/react-dialog',
       '@radix-ui/react-label',
+      '@radix-ui/react-progress',
+      '@radix-ui/react-radio-group',
       '@radix-ui/react-separator',
+      '@radix-ui/react-slider',
+      '@radix-ui/react-slot',
       '@radix-ui/react-switch',
       '@radix-ui/react-tabs',
+      '@radix-ui/react-toast',
     ],
   },
 
@@ -49,15 +67,17 @@ const nextConfig = {
   },
 
   trailingSlash: true,
-  distDir: 'dist',
+  // Standard .next output for native Vercel & Turborepo incremental caching;
+  // set CAPACITOR_BUILD=true only when exporting for legacy Capacitor bundling.
+  distDir: process.env.CAPACITOR_BUILD === 'true' ? 'dist' : '.next',
 
   compress: true,
   poweredByHeader: false,
   reactStrictMode: true,
   generateEtags: true,
 
-  webpack: (config, { isServer, dev }) => {
-    // Externalize optional deps that aren't installed
+  webpack: (config, { isServer }) => {
+    // Externalize optional server deps that aren't installed
     config.externals = config.externals || [];
     if (isServer) {
       config.externals.push(({ request }, callback) => {
@@ -93,66 +113,11 @@ const nextConfig = {
         child_process: false,
       };
     }
-    if (!isServer && !dev) {
-      config.optimization = {
-        ...config.optimization,
-        usedExports: true,
-        sideEffects: false,
-        moduleIds: 'deterministic',
-        splitChunks: {
-          chunks: 'all',
-          cacheGroups: {
-            default: false,
-            vendors: false,
-            framework: {
-              name: 'framework',
-              chunks: 'all',
-              test: /(?<!node_modules.*)[\\/]node_modules[\\/](react|react-dom|scheduler|prop-types|use-subscription)[\\/]/,
-              priority: 40,
-              enforce: true,
-            },
-            lib: {
-              test: /[\\/]node_modules[\\/]/,
-              name(module) {
-                const packageName = module.context.match(
-                  /[\\/]node_modules[\\/](.*?)([\\/]|$)/
-                )?.[1];
-                return `lib-${packageName?.replace('@', '')}`;
-              },
-              priority: 30,
-              minChunks: 1,
-              reuseExistingChunk: true,
-            },
-            supabase: {
-              test: /[\\/]node_modules[\\/]@supabase[\\/]/,
-              name: 'supabase',
-              priority: 20,
-              reuseExistingChunk: true,
-            },
-            ui: {
-              test: /[\\/]packages[\\/]ui[\\/]/,
-              name: 'ui',
-              priority: 20,
-              reuseExistingChunk: true,
-            },
-            common: {
-              name: 'common',
-              minChunks: 2,
-              priority: 10,
-              reuseExistingChunk: true,
-            },
-          },
-        },
-      };
-      config.optimization.minimize = true;
-    }
-    // Alias auth helpers to safe stubs during build
+
+    // Cross-platform alias for legacy auth helpers stub during build
     config.resolve.alias = {
       ...config.resolve.alias,
-      '@supabase/auth-helpers-react': new URL(
-        './stubs/auth-helpers-react.mjs',
-        import.meta.url
-      ).pathname,
+      '@supabase/auth-helpers-react': authHelpersStubPath,
     };
     return config;
   },
@@ -169,15 +134,6 @@ const nextConfig = {
         ],
       },
       {
-        source: '/_next/static/:path*',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'public, max-age=31536000, immutable',
-          },
-        ],
-      },
-      {
         // Health probes must always describe the current process state.
         source: '/api/health/:path*',
         headers: [{ key: 'Cache-Control', value: 'no-store, max-age=0' }],
@@ -186,9 +142,17 @@ const nextConfig = {
         source: '/:path*',
         headers: [
           { key: 'X-DNS-Prefetch-Control', value: 'on' },
+          {
+            key: 'Strict-Transport-Security',
+            value: 'max-age=63072000; includeSubDomains; preload',
+          },
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          {
+            key: 'Permissions-Policy',
+            value: 'camera=(self), microphone=(), geolocation=()',
+          },
           {
             key: 'Content-Security-Policy',
             value:

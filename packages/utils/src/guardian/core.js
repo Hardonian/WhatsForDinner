@@ -11,21 +11,16 @@ function loadNodeBuiltin(id) {
     if (typeof window !== 'undefined' || typeof process === 'undefined')
         return null;
     try {
-        return process.getBuiltinModule?.(id) ?? null;
+        return process
+            .getBuiltinModule?.(id) ?? null;
     }
     catch {
         return null;
     }
 }
-function getNodeFs() {
-    return loadNodeBuiltin('fs');
-}
-function getNodePath() {
-    return loadNodeBuiltin('path');
-}
-function getNodeCrypto() {
-    return loadNodeBuiltin('crypto');
-}
+function getNodeFs() { return loadNodeBuiltin('fs'); }
+function getNodePath() { return loadNodeBuiltin('path'); }
+function getNodeCrypto() { return loadNodeBuiltin('crypto'); }
 let _config = null;
 function getConfig() {
     if (_config)

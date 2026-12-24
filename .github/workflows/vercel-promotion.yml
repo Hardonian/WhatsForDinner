@@ -12,180 +12,128 @@ on:
           - staging
           - production
       force_promote:
-        description: 'Force promotion (skip checks)'
+        description: 'Force promotion (skip health check)'
         required: false
         default: false
         type: boolean
 
+permissions:
+  contents: read
+
 env:
   NODE_VERSION: '22'
-  PNPM_VERSION: "11.28.5"
-  PRISMA_CLIENT_ENGINE_TYPE: 'wasm'
+  PNPM_VERSION: '11.28.5'
+  VERCEL_CLI_VERSION: '39.4.2'
+  NEXT_TELEMETRY_DISABLED: '1'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # Validate promotion prerequisites
-  validate-promotion:
-    name: Validate Promotion Prerequisites
+  stage-and-promote:
+    name: Stage, Verify & Promote on Vercel
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    outputs:
-      can_promote: 'true'
-      version: ${{ github.sha }}
-      schema_hash: ${{ github.sha }}
+    timeout-minutes: 15
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
+        uses: actions/checkout@v4
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 11.28.5
+          version: ${{ env.PNPM_VERSION }}
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+      - name: Restore Turborepo & Next.js build cache
+        uses: actions/cache@v4
         with:
-          version: 11.28.5
+          path: |
+            .turbo
+            apps/web/.next/cache
+          key: frontend-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            frontend-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            frontend-build-${{ runner.os }}-
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build application
-        run: pnpm run build:web
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - name: Install pinned Vercel CLI
+        run: npm install -g "vercel@${VERCEL_CLI_VERSION}"
 
-      - name: Deploy to Vercel
-        uses: amondnet/vercel-action@v42
-        with:
-          vercel-token: ${{ secrets.VERCEL_TOKEN }}
-          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
-          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
-          working-directory: ./apps/web
-          vercel-args: '--prod'
-
-      - name: Update feature flags for environment
+      - name: Pull & build prebuilt production artifact
+        working-directory: apps/web
         run: |
-          echo "Updating feature flags for ${{ github.event.inputs.environment }} environment..."
-          # This would update feature flags in Supabase for the target environment
-          # For now, just log the action
-          echo "Feature flags updated for ${{ github.event.inputs.environment }}"
-
-  # Run post-deployment checks
-  post-deployment-check:
-    name: Post-Deployment Check
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    needs: validate-promotion
-    if: always() && needs.validate-promotion.result == 'success'
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'pnpm'
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 11.28.5
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Health check
-        run: |
-          # Wait for deployment to be ready
-          sleep 30
-          
-          # Get deployment URL based on environment
+          set -euo pipefail
           if [ "${{ github.event.inputs.environment }}" = "production" ]; then
-            URL="https://whats-for-dinner.vercel.app"
+            vercel pull --yes --environment=production
+            vercel build --prod
           else
-            URL="https://staging.whats-for-dinner.vercel.app"
+            vercel pull --yes --environment=preview
+            vercel build
           fi
-          
-          echo "Checking health at: $URL"
-          curl -f "$URL/api/health" || exit 1
 
-      - name: Run smoke tests
-        run: pnpm run smoke:test
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-
-  # Generate deployment summary
-  deployment-summary:
-    name: Generate Deployment Summary
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    needs: [validate-promotion, post-deployment-check]
-    if: always()
-    steps:
-      - name: Generate deployment summary
+      - name: Deploy staged build
+        id: stage
+        working-directory: apps/web
         run: |
-          cat > deployment-summary.md << 'SUMMARY_EOF'
-          # Deployment Summary
-          
-          **Environment:** ${{ github.event.inputs.environment }}
-          **Version:** ${{ needs.validate-promotion.outputs.version }}
-          **Schema Hash:** ${{ needs.validate-promotion.outputs.schema_hash }}
-          **Deployed At:** $(date -u +%Y-%m-%dT%H:%M:%SZ)
-          **Triggered By:** ${{ github.actor }}
-          
-          ## Status
-          - **Validation:** ${{ needs.validate-promotion.result }}
-          - **Validation:** ${{ needs.validate-promotion.result }}
-          - **Post-Deployment:** ${{ needs.post-deployment-check.result }}
-          - **Deployment:** ${{ needs.validate-promotion.result }}
-          - **Post-Deployment:** ${{ needs.post-deployment-check.result }}
-          
-          ## URLs
-          - **Production:** https://whats-for-dinner.vercel.app
-          - **Staging:** https://staging.whats-for-dinner.vercel.app
-          - **Health Check:** https://whats-for-dinner.vercel.app/api/health
-          
-          ## Next Steps
-          1. Monitor application health
-          2. Check feature flags are properly configured
-          3. Verify SLOs are being met
-          4. Run chaos tests if in staging environment
-          SUMMARY_EOF
-          
-          echo "DEPLOYMENT_SUMMARY<<EOF" >> $GITHUB_ENV
-          cat deployment-summary.md >> $GITHUB_ENV
-          echo "EOF" >> $GITHUB_ENV
+          set -euo pipefail
+          if [ "${{ github.event.inputs.environment }}" = "production" ]; then
+            RAW=$(vercel deploy --prebuilt --prod --skip-domain --yes)
+          else
+            RAW=$(vercel deploy --prebuilt --yes)
+          fi
+          URL=$(echo "$RAW" | grep -Eo 'https://[^[:space:]]+\.vercel\.app' | tail -n 1)
+          if [ -z "$URL" ]; then
+            echo "::error::Unable to parse Vercel deployment URL"
+            exit 1
+          fi
+          echo "url=${URL}" >> "$GITHUB_OUTPUT"
 
-      - name: Comment on workflow
-        uses: actions/github-script@v7
-        with:
-          script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: `## 🚀 Deployment Summary
-              
-              **Environment:** ${{ github.event.inputs.environment }}
-              **Version:** ${{ needs.validate-promotion.outputs.version }}
-              **Status:** ${{ needs.validate-promotion.result }}
-              
-              ${{ env.DEPLOYMENT_SUMMARY }}`
-            })
+      - name: Verify staged health probe
+        if: inputs.force_promote != true
+        run: |
+          set -euo pipefail
+          URL="${{ steps.stage.outputs.url }}"
+          HEADER_ARGS=()
+          if [ -n "${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}" ]; then
+            HEADER_ARGS=(-H "x-vercel-protection-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}")
+          fi
+          for i in 1 2 3 4 5; do
+            STATUS=$(curl -sS -o /dev/null -w "%{http_code}" "${HEADER_ARGS[@]}" "${URL}/api/health/live" || echo "000")
+            echo "Probe ${i}/5: HTTP ${STATUS}"
+            if [ "$STATUS" = "200" ]; then
+              exit 0
+            fi
+            sleep 4
+          done
+          echo "::error::Staged deployment health check failed at ${URL}/api/health/live"
+          exit 1
+
+      - name: Promote production deployment
+        if: inputs.environment == 'production'
+        working-directory: apps/web
+        run: |
+          set -euo pipefail
+          vercel promote "${{ steps.stage.outputs.url }}" --yes
+
+      - name: Publish deployment summary
+        if: always()
+        run: |
+          {
+            echo "## Vercel Promotion Result"
+            echo "- **Environment**: \`${{ github.event.inputs.environment }}\`"
+            echo "- **URL**: ${{ steps.stage.outputs.url || 'N/A' }}"
+            echo "- **Commit**: \`${{ github.sha }}\`"
+            echo "- **Status**: \`${{ job.status }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

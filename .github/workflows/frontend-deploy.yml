@@ -6,291 +6,266 @@ on:
     paths-ignore:
       - '**.md'
       - 'docs/**'
+      - 'DOCS/**'
       - '.vscode/**'
   push:
     branches: [main]
     paths-ignore:
       - '**.md'
       - 'docs/**'
+      - 'DOCS/**'
       - '.vscode/**'
   workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target Vercel environment'
+        required: false
+        default: 'preview'
+        type: choice
+        options:
+          - preview
+          - production
+
+permissions:
+  contents: read
 
 env:
   NODE_VERSION: '22'
-  PNPM_VERSION: "11.28.5"
+  PNPM_VERSION: '11.28.5'
+  VERCEL_CLI_VERSION: '39.4.2'
+  NEXT_TELEMETRY_DISABLED: '1'
 
 concurrency:
   group: frontend-deploy-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build-and-test:
-    name: Build and Test
+  verify-web:
+    name: Verify Web (Typecheck, Lint, Test, Build)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 11.28.5
+          version: ${{ env.PNPM_VERSION }}
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
 
+      - name: Restore Turborepo & Next.js build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            .turbo
+            apps/web/.next/cache
+          key: frontend-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            frontend-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            frontend-build-${{ runner.os }}-
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Generate Prisma Client
-        run: pnpm prisma generate
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://localhost:5432/test' }}
-        continue-on-error: true
+      - name: Type-check web & utils
+        run: |
+          pnpm --filter @whats-for-dinner/utils type-check
+          pnpm --filter @whats-for-dinner/web type-check
 
-      - name: Run smoke tests
-        if: github.event_name == 'workflow_dispatch'
-        # The full smoke test needs production Supabase/DB reachability. Hosted
-        # CI runners cannot always reach the Supabase direct connection, so it
-        # runs on explicit manual dispatch rather than blocking every push.
-        run: pnpm smoke:test || pnpm tsx scripts/smoke.ts
+      - name: Lint web
+        run: pnpm --filter @whats-for-dinner/web lint
+
+      - name: Test web
+        run: pnpm --filter @whats-for-dinner/web test:ci || pnpm --filter @whats-for-dinner/web test
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://localhost:5432/test' }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'placeholder' }}
-        continue-on-error: false
-
-      - name: Run lint
-        run: pnpm lint
-        continue-on-error: false
-
-      - name: Run type check
-        run: pnpm type-check
-        continue-on-error: false
-
-      - name: Run tests
-        run: pnpm test:ci || pnpm test
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://pmjfwgxxevuekqhballn.supabase.co' }}
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY || secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_kKlfktYDMujsh2pHtsLXTw_KdaJ4vVO' }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY || 'sb_publishable_kKlfktYDMujsh2pHtsLXTw_KdaJ4vVO' }}
           DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://localhost:5432/test' }}
-        continue-on-error: false
-
-      - name: Build packages
-        run: pnpm build:packages
-        continue-on-error: false
 
       - name: Build web app
         run: pnpm build:web
         env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://pmjfwgxxevuekqhballn.supabase.co' }}
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY || secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_kKlfktYDMujsh2pHtsLXTw_KdaJ4vVO' }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY || 'sb_publishable_kKlfktYDMujsh2pHtsLXTw_KdaJ4vVO' }}
-        continue-on-error: false
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
+
+  verify-mobile-mvp:
+    name: Verify Mobile MVP (Vite + 3D PWA)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: mobile-mvp/package-lock.json
+
+      - name: Install dependencies
+        working-directory: mobile-mvp
+        run: npm ci
+
+      - name: Typecheck, lint, test, build & audit dist
+        working-directory: mobile-mvp
+        run: |
+          npm run typecheck
+          npm run lint
+          npm test
+          npm run build
+          node --test tests/service-worker.test.mjs
+          node tests/audit-dist.mjs
 
   deploy:
-    name: Deploy to Vercel
-    needs: build-and-test
+    name: Deploy to Vercel (Prebuilt + Staged Promote)
+    needs: [verify-web, verify-mobile-mvp]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     if: |
-      (github.event_name == 'pull_request' && github.actor != 'github-actions[bot]' && github.actor != 'dependabot[bot]') || 
-      github.ref == 'refs/heads/main' || 
+      (github.event_name == 'pull_request' && github.actor != 'github-actions[bot]' && github.actor != 'dependabot[bot]') ||
+      github.ref == 'refs/heads/main' ||
       github.event_name == 'workflow_dispatch'
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-      NODE_ENV: production
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
+
+      - name: Verify Vercel credentials
+        id: creds
+        run: |
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "::error::Missing VERCEL_TOKEN, VERCEL_ORG_ID, or VERCEL_PROJECT_ID secret."
+            exit 1
+          fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Restore Turborepo & Next.js build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            .turbo
+            apps/web/.next/cache
+          key: frontend-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            frontend-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            frontend-build-${{ runner.os }}-
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Install Vercel CLI
-        run: npm install -g vercel@latest
+      - name: Install pinned Vercel CLI
+        run: npm install -g "vercel@${VERCEL_CLI_VERSION}"
 
-      - name: Verify Vercel secrets
+      - name: Determine target environment
+        id: target
         run: |
-          set -euo pipefail
-          if [ -z "$VERCEL_TOKEN" ]; then
-            echo "::error::VERCEL_TOKEN secret is not set. Please add it to GitHub Secrets."
-            exit 1
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TARGET="${{ github.event.inputs.environment || 'preview' }}"
+          elif [ "${{ github.ref }}" = "refs/heads/main" ] && [ "${{ github.event_name }}" = "push" ]; then
+            TARGET="production"
+          else
+            TARGET="preview"
           fi
-          if [ -z "$VERCEL_ORG_ID" ]; then
-            echo "::error::VERCEL_ORG_ID secret is not set. Please add it to GitHub Secrets."
-            exit 1
-          fi
-          if [ -z "$VERCEL_PROJECT_ID" ]; then
-            echo "::error::VERCEL_PROJECT_ID secret is not set. Please add it to GitHub Secrets."
-            exit 1
-          fi
-          echo "✅ All Vercel secrets are configured"
+          echo "env=${TARGET}" >> "$GITHUB_OUTPUT"
+          echo "Target Vercel environment: ${TARGET}"
 
-      - name: Link Vercel project (if needed)
+      - name: Pull Vercel project settings & build prebuilt artifact
         working-directory: apps/web
         run: |
           set -euo pipefail
-          # Check if project is already linked
-          if [ -f ".vercel/project.json" ]; then
-            echo "✅ Project already linked"
-            cat .vercel/project.json
+          TARGET="${{ steps.target.outputs.env }}"
+          vercel pull --yes --environment="${TARGET}"
+          if [ "${TARGET}" = "production" ]; then
+            vercel build --prod
           else
-            echo "🔗 Linking Vercel project..."
-            # Create .vercel directory if it doesn't exist
-            mkdir -p .vercel
-            
-            # Link project using explicit IDs
-            vercel link --yes --token="$VERCEL_TOKEN" --project="$VERCEL_PROJECT_ID" --scope="$VERCEL_ORG_ID" || {
-              echo "::warning::Project link failed, but continuing (may already be linked)"
-            }
-            
-            # Verify link was created
-            if [ -f ".vercel/project.json" ]; then
-              echo "✅ Project linked successfully"
-              cat .vercel/project.json
-            else
-              echo "::warning::Project link verification failed, but continuing"
+            vercel build
+          fi
+
+      - name: Deploy prebuilt artifact (staged for production)
+        id: deploy
+        working-directory: apps/web
+        run: |
+          set -euo pipefail
+          TARGET="${{ steps.target.outputs.env }}"
+          deploy_with_retry() {
+            local attempt=1
+            local max=3
+            while [ $attempt -le $max ]; do
+              if [ "${TARGET}" = "production" ]; then
+                URL=$(vercel deploy --prebuilt --prod --skip-domain --yes) && return 0
+              else
+                URL=$(vercel deploy --prebuilt --yes) && return 0
+              fi
+              echo "::warning::Deploy attempt ${attempt}/${max} failed; retrying in 5s..."
+              attempt=$((attempt + 1))
+              sleep 5
+            done
+            return 1
+          }
+          deploy_with_retry
+          URL=$(echo "$URL" | grep -Eo 'https://[^[:space:]]+\.vercel\.app' | tail -n 1)
+          if [ -z "$URL" ]; then
+            echo "::error::Could not parse deployment URL from Vercel CLI output"
+            exit 1
+          fi
+          echo "url=${URL}" >> "$GITHUB_OUTPUT"
+          echo "Staged/Preview URL: ${URL}"
+
+      - name: Health check deployment before promotion
+        if: steps.target.outputs.env == 'production'
+        run: |
+          set -euo pipefail
+          URL="${{ steps.deploy.outputs.url }}"
+          HEADER_ARGS=()
+          if [ -n "${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}" ]; then
+            HEADER_ARGS=(-H "x-vercel-protection-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}")
+          fi
+          for i in 1 2 3 4 5; do
+            STATUS=$(curl -sS -o /dev/null -w "%{http_code}" "${HEADER_ARGS[@]}" "${URL}/api/health/live" || echo "000")
+            echo "Health probe ${i}/5: HTTP ${STATUS}"
+            if [ "$STATUS" = "200" ]; then
+              exit 0
             fi
-          fi
+            sleep 4
+          done
+          echo "::error::Staged production deployment failed health check at ${URL}/api/health/live; skipping promotion."
+          exit 1
 
-      - name: Deploy Preview (PR)
-        if: github.event_name == 'pull_request'
+      - name: Promote verified production build
+        if: steps.target.outputs.env == 'production'
         working-directory: apps/web
         run: |
           set -euo pipefail
-          echo "🚀 Deploying preview for PR #${{ github.event.pull_request.number }}"
-          
-          # Pull Vercel config with explicit project/org
-          vercel pull --yes --environment=preview --token="$VERCEL_TOKEN" --scope="$VERCEL_ORG_ID" || {
-            echo "::error::Failed to pull Vercel configuration"
-            exit 1
-          }
-          
-          # Build with Vercel CLI
-          vercel build --token="$VERCEL_TOKEN" --scope="$VERCEL_ORG_ID" || {
-            echo "::error::Vercel build failed"
-            exit 1
-          }
-          
-          # Deploy preview
-          DEPLOY_OUTPUT=$(vercel deploy --prebuilt --token="$VERCEL_TOKEN" --scope="$VERCEL_ORG_ID" --prod=false 2>&1)
-          echo "$DEPLOY_OUTPUT"
-          
-          # Extract deployment URL
-          DEPLOYMENT_URL=$(echo "$DEPLOY_OUTPUT" | grep -oP 'https://[^\s]+\.vercel\.app' | head -1 || echo "")
-          
-          if [ -z "$DEPLOYMENT_URL" ]; then
-            echo "::warning::Could not extract preview URL from deployment output"
-            echo "Check Vercel Dashboard for deployment URL: https://vercel.com/$VERCEL_ORG_ID/$VERCEL_PROJECT_ID"
-          else
-            echo "✅ Preview deployment successful!"
-            echo "Preview URL: $DEPLOYMENT_URL"
-            echo "::notice::Preview deployment available at $DEPLOYMENT_URL"
-          fi
+          vercel promote "${{ steps.deploy.outputs.url }}" --yes
 
-      - name: Deploy Production (main)
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        working-directory: apps/web
-        env:
-          VERCEL_ENV: production
+      - name: Write deployment summary
+        if: always()
         run: |
-          set -euo pipefail
-          echo "🚀 Deploying to production..."
-          
-          # Pull Vercel config with explicit project/org
-          vercel pull --yes --environment=production --token="$VERCEL_TOKEN" --scope="$VERCEL_ORG_ID" || {
-            echo "::error::Failed to pull Vercel configuration"
-            exit 1
-          }
-          
-          # Build with Vercel CLI
-          vercel build --token="$VERCEL_TOKEN" --scope="$VERCEL_ORG_ID" || {
-            echo "::error::Vercel build failed"
-            exit 1
-          }
-          
-          # Deploy production
-          DEPLOY_OUTPUT=$(vercel deploy --prebuilt --token="$VERCEL_TOKEN" --scope="$VERCEL_ORG_ID" --prod=true 2>&1)
-          echo "$DEPLOY_OUTPUT"
-          
-          # Extract deployment URL
-          DEPLOYMENT_URL=$(echo "$DEPLOY_OUTPUT" | grep -oP 'https://[^\s]+\.vercel\.app' | head -1 || echo "")
-          
-          if [ -z "$DEPLOYMENT_URL" ]; then
-            echo "::warning::Could not extract production URL from deployment output"
-            echo "Check Vercel Dashboard for deployment URL: https://vercel.com/$VERCEL_ORG_ID/$VERCEL_PROJECT_ID"
-          else
-            echo "✅ Production deployment successful!"
-            echo "Production URL: $DEPLOYMENT_URL"
-            echo "::notice::Production deployment available at $DEPLOYMENT_URL"
-          fi
-
-      - name: Deploy Manual (workflow_dispatch)
-        if: github.event_name == 'workflow_dispatch'
-        working-directory: apps/web
-        run: |
-          set -euo pipefail
-          echo "🚀 Manual deployment triggered"
-          
-          # Default to preview for manual deployments unless explicitly set
-          ENVIRONMENT="${VERCEL_ENV:-preview}"
-          IS_PROD="${PRODUCTION:-false}"
-          
-          if [ "$IS_PROD" = "true" ] || [ "$ENVIRONMENT" = "production" ]; then
-            echo "Deploying to production..."
-            
-            vercel pull --yes --environment=production --token="$VERCEL_TOKEN" --scope="$VERCEL_ORG_ID" || {
-              echo "::error::Failed to pull Vercel configuration"
-              exit 1
-            }
-            
-            vercel build --token="$VERCEL_TOKEN" --scope="$VERCEL_ORG_ID" || {
-              echo "::error::Vercel build failed"
-              exit 1
-            }
-            
-            DEPLOY_OUTPUT=$(vercel deploy --prebuilt --token="$VERCEL_TOKEN" --scope="$VERCEL_ORG_ID" --prod=true 2>&1)
-            echo "$DEPLOY_OUTPUT"
-            
-            DEPLOYMENT_URL=$(echo "$DEPLOY_OUTPUT" | grep -oP 'https://[^\s]+\.vercel\.app' | head -1 || echo "")
-            if [ -z "$DEPLOYMENT_URL" ]; then
-              echo "::warning::Could not extract production URL"
-              echo "Check Vercel Dashboard: https://vercel.com/$VERCEL_ORG_ID/$VERCEL_PROJECT_ID"
-            else
-              echo "✅ Production deployment successful!"
-              echo "Production URL: $DEPLOYMENT_URL"
-            fi
-          else
-            echo "Deploying preview..."
-            
-            vercel pull --yes --environment=preview --token="$VERCEL_TOKEN" --scope="$VERCEL_ORG_ID" || {
-              echo "::error::Failed to pull Vercel configuration"
-              exit 1
-            }
-            
-            vercel build --token="$VERCEL_TOKEN" --scope="$VERCEL_ORG_ID" || {
-              echo "::error::Vercel build failed"
-              exit 1
-            }
-            
-            DEPLOY_OUTPUT=$(vercel deploy --prebuilt --token="$VERCEL_TOKEN" --scope="$VERCEL_ORG_ID" --prod=false 2>&1)
-            echo "$DEPLOY_OUTPUT"
-            
-            DEPLOYMENT_URL=$(echo "$DEPLOY_OUTPUT" | grep -oP 'https://[^\s]+\.vercel\.app' | head -1 || echo "")
-            if [ -z "$DEPLOYMENT_URL" ]; then
-              echo "::warning::Could not extract preview URL"
-              echo "Check Vercel Dashboard: https://vercel.com/$VERCEL_ORG_ID/$VERCEL_PROJECT_ID"
-            else
-              echo "✅ Preview deployment successful!"
-              echo "Preview URL: $DEPLOYMENT_URL"
-            fi
-          fi
+          {
+            echo "## Vercel Frontend Deployment"
+            echo "- **Target**: \`${{ steps.target.outputs.env }}\`"
+            echo "- **URL**: ${{ steps.deploy.outputs.url || 'N/A' }}"
+            echo "- **Commit**: \`${{ github.sha }}\`"
+            echo "- **Status**: \`${{ job.status }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

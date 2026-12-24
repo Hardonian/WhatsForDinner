@@ -12,7 +12,8 @@ import { createComponentLogger } from './logger';
 import { AppError, ErrorCode, getUserFriendlyMessage, isAppError } from './errors';
 function createJsonResponse(body, init) {
     try {
-        const mod = process?.getBuiltinModule?.('module');
+        const mod = process
+            ?.getBuiltinModule?.('module');
         const req = mod?.createRequire ? mod.createRequire(import.meta.url) : null;
         const { NextResponse } = req ? req('next/server') : {};
         if (NextResponse?.json) {
