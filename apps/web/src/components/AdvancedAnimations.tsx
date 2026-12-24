@@ -149,9 +149,9 @@ import type { HTMLMotionProps } from 'framer-motion';
  * Micro-interaction: Button press animation
  */
 
-interface AnimatedButtonProps extends HTMLMotionProps<'button'> {
-  children: ReactNode;
-}
+type AnimatedButtonProps = Omit<HTMLMotionProps<'button'>, 'children'> & {
+  children?: ReactNode;
+};
 
 export function AnimatedButton({ children, onClick, ...props }: AnimatedButtonProps) {
   return (
@@ -161,7 +161,7 @@ export function AnimatedButton({ children, onClick, ...props }: AnimatedButtonPr
       onClick={onClick}
       {...props}
     >
-      {children}
+      {children as HTMLMotionProps<'button'>['children']}
     </motion.button>
   );
 }

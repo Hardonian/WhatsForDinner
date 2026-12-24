@@ -6,19 +6,25 @@ import {
   resolveDataAdapter,
   sanitizeExternalUrl,
 } from "../src/adapters/index.ts";
+import {
+  AUTH_SESSION_KEY,
+  createSupabaseAuth,
+} from "../src/auth/supabaseAuth.ts";
 import { frameBudget } from "../src/components/frameBudget.ts";
 import type {
   GenerateDinnerPicksResponse,
   Ingredient,
   TasteProfile,
 } from "../src/contracts/types.ts";
-import { readPlaybox } from "../src/domain/hearth.ts";
+import { initial, readPlaybox } from "../src/domain/hearth.ts";
+import { computeKitchenImpact } from "../src/domain/impact.ts";
 import {
   generateDinnerPicksLocal,
   isRecognizedAllergen,
   recipeMatchesAllergen,
   RECIPE_CATALOG,
 } from "../src/domain/recipes.ts";
+import { getSafeSubstitutions } from "../src/domain/substitutions.ts";
 import {
   getRuntimeHealth,
   resetRuntimeHealth,
@@ -280,5 +286,100 @@ describe("Red-Team QA 4: Runtime monitor telemetry & full data wipe reset", () =
     assert.equal(storage.getItem(`${STORAGE_PREFIX}test`), null);
     assert.equal(getRuntimeHealth().contractRejections, 0);
     assert.equal(getRuntimeHealth().allergenChecks, 0);
+  });
+});
+
+describe("Red-Team QA 5: Supabase GoTrue auth, Kitchen Impact & Allergen-Safe Substitutions", () => {
+  it("authenticates, auto-refreshes expiring JWTs, and wipes auth session on Delete All My Data", async () => {
+    const storage = createMemoryStorage();
+    let calls = 0;
+    const auth = createSupabaseAuth({
+      url: "https://demo.supabase.co",
+      publishableKey: "pk_live_demo",
+      storage,
+      fetchImpl: async (input) => {
+        calls++;
+        const url = String(input);
+        if (url.includes("grant_type=password")) {
+          return new Response(
+            JSON.stringify({
+              access_token: "jwt-initial",
+              refresh_token: "refresh-1",
+              expires_in: 30, // Immediately inside 60s refresh window
+              user: { id: "u-123", email: "chef@example.com" },
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        if (url.includes("grant_type=refresh_token")) {
+          return new Response(
+            JSON.stringify({
+              access_token: "jwt-refreshed",
+              refresh_token: "refresh-2",
+              expires_in: 3600,
+              user: { id: "u-123", email: "chef@example.com" },
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        return new Response(null, { status: 204 });
+      },
+    });
+
+    assert.equal(auth.configured, true);
+    const session = await auth.signInWithPassword("chef@example.com", "strongpass1");
+    assert.equal(session.email, "chef@example.com");
+    assert.ok(storage.getItem(AUTH_SESSION_KEY));
+
+    // Expiring token (<60s left) should transparently refresh
+    const refreshed = await auth.getAccessToken();
+    assert.equal(refreshed, "jwt-refreshed");
+    assert.equal(calls, 2);
+
+    // Delete All My Data wipes the stored session key cleanly
+    wipeAllLocalData(storage);
+    assert.equal(storage.getItem(AUTH_SESSION_KEY), null);
+  });
+
+  it("blocks insecure non-HTTPS Supabase auth endpoints", () => {
+    const insecure = createSupabaseAuth({
+      url: "http://evil.example.com",
+      publishableKey: "pk_test",
+      storage: createMemoryStorage(),
+    });
+    assert.equal(insecure.configured, false);
+  });
+
+  it("enforces fail-closed allergen & diet checks on smart ingredient substitutions", () => {
+    const safeProfile = profileWith([]);
+    const limeSwaps = getSafeSubstitutions("lime", safeProfile);
+    assert.ok(limeSwaps.some((s) => s.substitute === "lemon"));
+
+    // Custom exclusion on "lemon" must filter out lemon while preserving safe alternatives
+    const noLemon = getSafeSubstitutions("lime", profileWith(["lemon"]));
+    assert.equal(noLemon.some((s) => s.substitute === "lemon"), false);
+
+    // Null or unrecognized allergen profile fails closed with zero suggestions
+    assert.deepEqual(getSafeSubstitutions("lime", null), []);
+    assert.deepEqual(
+      getSafeSubstitutions("lime", profileWith(["unrecognized-allergen-xyz"])),
+      [],
+    );
+  });
+
+  it("computes accurate local Kitchen Impact rank and savings milestones", () => {
+    const impact = computeKitchenImpact({
+      ...initial,
+      stamps: ["15-Min Sprint", "Pantry Rescue", "Duel Champion"],
+      dishes: ["Black bean rice bowl", "Tomato chickpea salad"],
+      cuisines: ["mexican", "mediterranean"],
+      rescuesCount: 3,
+    });
+    assert.equal(impact.mealsCooked, 2);
+    assert.equal(impact.rescuedItems, 3);
+    assert.equal(impact.estimatedFoodSavedLbs, 1.8);
+    assert.equal(impact.estimatedDollarsSaved, 35);
+    assert.equal(impact.rankTitle, "Flavor Weaver");
+    assert.equal(impact.progressPct, 50);
   });
 });

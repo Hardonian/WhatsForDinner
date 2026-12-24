@@ -6,39 +6,25 @@
 import * as yaml from 'js-yaml';
 import { createComponentLogger } from '../logger';
 const logger = createComponentLogger('guardian');
-// Lazy-load Node.js builtins (guardian runs server-side only)
-function getNodeFs() {
-    if (typeof window !== 'undefined')
+// Lazy-load Node.js builtins via Node 22+ getBuiltinModule (no eval, server-side only)
+function loadNodeBuiltin(id) {
+    if (typeof window !== 'undefined' || typeof process === 'undefined')
         return null;
     try {
-        const req = eval('require');
-        return req('fs');
+        return process.getBuiltinModule?.(id) ?? null;
     }
     catch {
         return null;
     }
+}
+function getNodeFs() {
+    return loadNodeBuiltin('fs');
 }
 function getNodePath() {
-    if (typeof window !== 'undefined')
-        return null;
-    try {
-        const req = eval('require');
-        return req('path');
-    }
-    catch {
-        return null;
-    }
+    return loadNodeBuiltin('path');
 }
 function getNodeCrypto() {
-    if (typeof window !== 'undefined')
-        return null;
-    try {
-        const req = eval('require');
-        return req('crypto');
-    }
-    catch {
-        return null;
-    }
+    return loadNodeBuiltin('crypto');
 }
 let _config = null;
 function getConfig() {

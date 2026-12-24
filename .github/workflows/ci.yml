@@ -99,11 +99,14 @@ jobs:
         working-directory: mobile-mvp
         run: npx playwright install --with-deps chromium
 
-      - name: Test mobile journeys and accessibility
+      - name: Test mobile journeys, 3D WebGL, and accessibility
         working-directory: mobile-mvp
         run: |
           npm run test:e2e
           npm run test:hearth
+          npm run test:diorama
+          npm run test:expansion
+          node tests/neon-pass.mjs
 
   build:
     name: Production build

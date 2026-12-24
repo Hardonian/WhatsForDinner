@@ -15,28 +15,17 @@ import type {
 
 const logger = createComponentLogger('guardian');
 
-// Lazy-load Node.js builtins (guardian runs server-side only)
-function getNodeFs() {
-  if (typeof window !== 'undefined') return null;
+// Lazy-load Node.js builtins via Node 22+ getBuiltinModule (no eval, server-side only)
+function loadNodeBuiltin(id: string) {
+  if (typeof window !== 'undefined' || typeof process === 'undefined') return null;
   try {
-    const req = eval('require');
-    return req('fs');
+    return (process as unknown as { getBuiltinModule?: (name: string) => any })
+      .getBuiltinModule?.(id) ?? null;
   } catch { return null; }
 }
-function getNodePath() {
-  if (typeof window !== 'undefined') return null;
-  try {
-    const req = eval('require');
-    return req('path');
-  } catch { return null; }
-}
-function getNodeCrypto() {
-  if (typeof window !== 'undefined') return null;
-  try {
-    const req = eval('require');
-    return req('crypto');
-  } catch { return null; }
-}
+function getNodeFs() { return loadNodeBuiltin('fs'); }
+function getNodePath() { return loadNodeBuiltin('path'); }
+function getNodeCrypto() { return loadNodeBuiltin('crypto'); }
 
 let _config: PolicyConfig | null = null;
 

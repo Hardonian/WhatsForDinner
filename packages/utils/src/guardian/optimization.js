@@ -5,13 +5,13 @@
  */
 import { Guardian } from './core';
 const fs = (typeof window === 'undefined' && typeof process !== 'undefined' && process.versions?.node) ? (() => { try {
-    return eval('require')('fs');
+    return process.getBuiltinModule?.('fs') ?? null;
 }
 catch {
     return null;
 } })() : null;
 const path = (typeof window === 'undefined' && typeof process !== 'undefined' && process.versions?.node) ? (() => { try {
-    return eval('require')('path');
+    return process.getBuiltinModule?.('path') ?? null;
 }
 catch {
     return null;

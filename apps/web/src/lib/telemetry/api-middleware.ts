@@ -16,7 +16,12 @@ const SpanStatusCode = {
 
 let otelApi: any = null;
 try {
-  otelApi = eval('require')('@opentelemetry/api');
+  const mod = (process as unknown as { getBuiltinModule?: (id: string) => any })
+    ?.getBuiltinModule?.('module');
+  if (mod?.createRequire) {
+    const req = mod.createRequire(import.meta.url);
+    otelApi = req('@opentelemetry/api');
+  }
 } catch {}
 
 const trace = otelApi?.trace || {

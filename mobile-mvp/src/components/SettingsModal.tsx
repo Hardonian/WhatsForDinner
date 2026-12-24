@@ -25,6 +25,11 @@ interface SettingsModalProps {
   dataDeletionUrl: string;
   localLearning: LocalPreferenceLearning;
   telemetryCount: number;
+  authConfigured?: boolean;
+  authEmail?: string | null;
+  onSignIn?: (email: string, password: string) => Promise<void>;
+  onSignUp?: (email: string, password: string) => Promise<void>;
+  onSignOut?: () => Promise<void>;
   onClose: () => void;
   onResetLearning: () => void;
   onDeleteAllData: () => Promise<void>;
@@ -41,12 +46,22 @@ export function SettingsModal({
   dataDeletionUrl,
   localLearning,
   telemetryCount,
+  authConfigured = false,
+  authEmail = null,
+  onSignIn,
+  onSignUp,
+  onSignOut,
   onClose,
   onResetLearning,
   onDeleteAllData,
 }: SettingsModalProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
+  const [emailInput, setEmailInput] = useState("");
+  const [passwordInput, setPasswordInput] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const health = useRuntimeHealth();
 
   if (!open) return null;
@@ -150,6 +165,113 @@ export function SettingsModal({
               . Only public Supabase URL &amp; publishable keys are ever allowed
               in client builds.
             </p>
+            {authConfigured && (
+              <div className="mt-3 border-t border-line pt-3">
+                {authEmail ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-ink">
+                        Signed in for Live Sync
+                      </p>
+                      <p className="truncate text-xs text-muted">{authEmail}</p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={authBusy}
+                      onClick={async () => {
+                        setAuthBusy(true);
+                        setAuthError(null);
+                        try {
+                          await onSignOut?.();
+                        } finally {
+                          setAuthBusy(false);
+                        }
+                      }}
+                      className="min-h-[44px] shrink-0 rounded-xl border border-stone-200 bg-paper px-3 text-xs font-semibold text-ink"
+                    >
+                      Sign Out
+                    </button>
+                  </div>
+                ) : (
+                  <form
+                    className="space-y-2"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setAuthBusy(true);
+                      setAuthError(null);
+                      try {
+                        if (authMode === "signin") {
+                          await onSignIn?.(emailInput, passwordInput);
+                        } else {
+                          await onSignUp?.(emailInput, passwordInput);
+                        }
+                        setPasswordInput("");
+                      } catch (err) {
+                        setAuthError(
+                          err instanceof Error
+                            ? err.message
+                            : "Authentication failed",
+                        );
+                      } finally {
+                        setAuthBusy(false);
+                      }
+                    }}
+                  >
+                    <p className="text-xs font-bold text-ink">
+                      {authMode === "signin"
+                        ? "Sign in to activate Live Supabase"
+                        : "Create Live Supabase account"}
+                    </p>
+                    <input
+                      type="email"
+                      required
+                      value={emailInput}
+                      onChange={(e) => setEmailInput(e.target.value)}
+                      placeholder="you@example.com"
+                      aria-label="Account email"
+                      className="min-h-[44px] w-full rounded-xl border border-stone-300 bg-paper px-3 text-sm text-ink"
+                    />
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      value={passwordInput}
+                      onChange={(e) => setPasswordInput(e.target.value)}
+                      placeholder="Password (8+ characters)"
+                      aria-label="Account password"
+                      className="min-h-[44px] w-full rounded-xl border border-stone-300 bg-paper px-3 text-sm text-ink"
+                    />
+                    {authError && (
+                      <p role="alert" className="text-xs font-semibold text-red-800">
+                        {authError}
+                      </p>
+                    )}
+                    <div className="flex gap-2">
+                      <button
+                        type="submit"
+                        disabled={authBusy}
+                        className="min-h-[44px] flex-1 rounded-xl bg-primary px-3 text-xs font-semibold text-white"
+                      >
+                        {authBusy
+                          ? "Connecting..."
+                          : authMode === "signin"
+                            ? "Sign In"
+                            : "Create Account"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAuthMode((m) => (m === "signin" ? "signup" : "signin"))
+                        }
+                        className="min-h-[44px] rounded-xl border border-stone-200 bg-paper px-3 text-xs font-semibold text-ink"
+                      >
+                        {authMode === "signin" ? "Sign Up" : "Have Account"}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
           </section>
 
           {/* Privacy Policy & Camera Explanation */}

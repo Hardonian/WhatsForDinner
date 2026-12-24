@@ -675,9 +675,14 @@
   padding: 4px 10px;
   font-size: 12px;
   font-weight: 600;
-  background: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface));
+  background: rgba(196, 65, 35, 0.12);
   color: var(--color-ink);
-  border: 1px solid color-mix(in srgb, var(--color-primary) 32%, var(--color-line));
+  border: 1px solid rgba(196, 65, 35, 0.34);
+}
+[data-theme="dark"] .fridge-nudge-pill,
+[data-theme="system"][data-system="dark"] .fridge-nudge-pill {
+  background: rgba(217, 79, 48, 0.22);
+  border-color: rgba(255, 180, 159, 0.38);
 }
 .fridge-expiring {
   display: grid;

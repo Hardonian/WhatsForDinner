@@ -1,5 +1,5 @@
 "use client";
-import { motion } from "framer-motion";
+import { motion, type HTMLMotionProps } from "framer-motion";
 import { PropsWithChildren } from "react";
 
 export default function FadeIn({ children, delay = 0 }: PropsWithChildren<{ delay?: number }>) {
@@ -10,7 +10,7 @@ export default function FadeIn({ children, delay = 0 }: PropsWithChildren<{ dela
       viewport={{ once: true, margin: "-10% 0px -10% 0px" }}
       transition={{ type: "spring", stiffness: 120, damping: 18, delay }}
     >
-      {children}
+      {children as HTMLMotionProps<"div">["children"]}
     </motion.div>
   );
 }

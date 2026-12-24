@@ -5,8 +5,8 @@
  */
 
 import type { TrustFabricModel, DataClass, ResponseAction } from './types';
-const fs = (typeof window === 'undefined' && typeof process !== 'undefined' && process.versions?.node) ? (() => { try { return eval('require')('fs'); } catch { return null; } })() : null;
-const path = (typeof window === 'undefined' && typeof process !== 'undefined' && process.versions?.node) ? (() => { try { return eval('require')('path'); } catch { return null; } })() : null;
+const fs = (typeof window === 'undefined' && typeof process !== 'undefined' && process.versions?.node) ? (() => { try { return (process as any).getBuiltinModule?.('fs') ?? null; } catch { return null; } })() : null;
+const path = (typeof window === 'undefined' && typeof process !== 'undefined' && process.versions?.node) ? (() => { try { return (process as any).getBuiltinModule?.('path') ?? null; } catch { return null; } })() : null;
 import { createComponentLogger } from '../logger';
 
 const logger = createComponentLogger('trust-fabric-ts');

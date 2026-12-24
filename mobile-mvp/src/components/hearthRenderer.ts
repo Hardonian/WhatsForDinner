@@ -667,23 +667,27 @@ export function createHearth(gl: WebGL2RenderingContext, celebrate: boolean) {
   const rimColor = new Vector3();
   let time = 0,
     hop = 2,
-    lit = false;
+    lit = false,
+    yawVel = 0;
   const input = {
     yaw: 0,
     pitch: 0,
     x: 0,
     y: 0,
-    tap: (x = 0, y = 0) => {
-      const mini = minis.find(
+    flick: (vx: number) => {
+      yawVel = Math.max(-7, Math.min(7, vx));
+    },
+    tap: (x = 0, y = 0): number => {
+      const idx = minis.findIndex(
         (m) =>
           m.root.visible && Math.abs(m.x - x) < 0.115 && y > 0.46 && y < 0.98,
       );
-      if (mini) {
-        mini.age = 0;
-        return true;
+      if (idx >= 0) {
+        minis[idx].age = 0;
+        return idx;
       }
       hop = 0;
-      return false;
+      return -1;
     },
   };
   function draw(
@@ -778,6 +782,12 @@ export function createHearth(gl: WebGL2RenderingContext, celebrate: boolean) {
       0.085 * bounce -
       0.14 * Math.sin(Math.PI * Math.min(1, hop / 0.15)) +
       breathe;
+    if (Math.abs(yawVel) > 0.01) {
+      pot.rotation.y += yawVel * dt;
+      yawVel *= Math.exp(-5.5 * dt);
+    } else {
+      yawVel = 0;
+    }
     pot.rotation.y += (input.yaw - pot.rotation.y) * ease;
     pot.rotation.x += (input.pitch - pot.rotation.x) * ease;
     pot.scale.set(1 - stretch * 0.55, 1 + stretch, 1 - stretch * 0.55);

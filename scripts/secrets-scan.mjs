@@ -50,7 +50,7 @@ const SECRET_PATTERNS = [
 
 const DANGEROUS_PATTERNS = [
   // eval() usage
-  /eval\s*\(/gi,
+  /\beval\s*\(/gi,
   
   // Function constructor
   /new\s+Function\s*\(/gi,

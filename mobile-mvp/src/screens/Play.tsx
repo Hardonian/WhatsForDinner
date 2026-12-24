@@ -29,6 +29,7 @@ import {
   type Playbox,
   type Update,
 } from "../domain/hearth";
+import { computeKitchenImpact } from "../domain/impact";
 import { formatShoppingListExport } from "../domain/recipes";
 import type { DinnerPick, Ingredient } from "../contracts/types";
 
@@ -422,14 +423,51 @@ export function Passport({
   pin: PinAction;
   select: (pick: DinnerPick) => void;
 }) {
+  const impact = computeKitchenImpact(box);
   return (
     <div className="stage animate-screen-in">
       <small>
-        {box.stamps.length} of 6 stamps · {box.dishes.length}{" "}
-        {box.dishes.length === 1 ? "dish" : "dishes"}
+        {impact.rankTitle} · {box.stamps.length} of 6 stamps ·{" "}
+        {box.dishes.length} {box.dishes.length === 1 ? "dish" : "dishes"}
       </small>
       <h2>Flavor Passport</h2>
       <Hearth />
+      <section className="panel" aria-label="Kitchen impact summary">
+        <div className="between">
+          <div>
+            <small>Kitchen Impact</small>
+            <h3>{impact.rankTitle}</h3>
+          </div>
+          <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-900">
+            ~${impact.estimatedDollarsSaved} saved
+          </span>
+        </div>
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <div className="rounded-2xl bg-paper p-2">
+            <b className="block text-base text-ink">{impact.mealsCooked}</b>
+            <span className="text-xs text-muted">Cooked</span>
+          </div>
+          <div className="rounded-2xl bg-paper p-2">
+            <b className="block text-base text-ink">
+              {impact.estimatedFoodSavedLbs} lb
+            </b>
+            <span className="text-xs text-muted">Rescued</span>
+          </div>
+          <div className="rounded-2xl bg-paper p-2">
+            <b className="block text-base text-ink">{impact.cuisinesExplored}</b>
+            <span className="text-xs text-muted">Cuisines</span>
+          </div>
+        </div>
+        <div
+          className="progress"
+          role="progressbar"
+          aria-label="Passport mastery progress"
+          aria-valuenow={impact.progressPct}
+        >
+          <div style={{ transform: `scaleX(${impact.progressPct / 100})` }} />
+        </div>
+        <p>{impact.nextMilestoneLabel}</p>
+      </section>
       <p>
         {box.stamps.length
           ? "On the shelf · " + props.slice(0, box.stamps.length).join(" · ")

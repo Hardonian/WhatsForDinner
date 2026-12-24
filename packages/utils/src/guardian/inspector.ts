@@ -4,8 +4,8 @@
  * Background agent that analyzes logs hourly and generates trust reports
  */
 
-const fs = (typeof window === 'undefined' && typeof process !== 'undefined' && process.versions?.node) ? (() => { try { return eval('require')('fs'); } catch { return null; } })() : null;
-const path = (typeof window === 'undefined' && typeof process !== 'undefined' && process.versions?.node) ? (() => { try { return eval('require')('path'); } catch { return null; } })() : null;
+const fs = (typeof window === 'undefined' && typeof process !== 'undefined' && process.versions?.node) ? (() => { try { return (process as any).getBuiltinModule?.('fs') ?? null; } catch { return null; } })() : null;
+const path = (typeof window === 'undefined' && typeof process !== 'undefined' && process.versions?.node) ? (() => { try { return (process as any).getBuiltinModule?.('path') ?? null; } catch { return null; } })() : null;
 import type { GuardianEvent, TrustReport } from './types';
 import { createComponentLogger } from '../logger';
 

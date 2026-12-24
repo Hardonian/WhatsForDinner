@@ -126,11 +126,29 @@ export default function Diorama({ celebrate }: { celebrate: boolean }) {
 
     const { input } = scene;
     let drag:
-      { x: number; y: number; id: number; distance: number } | undefined;
+      | {
+          x: number;
+          y: number;
+          lastX: number;
+          lastT: number;
+          vx: number;
+          id: number;
+          distance: number;
+        }
+      | undefined;
     function down(e: PointerEvent) {
       if (!e.isPrimary || e.button !== 0) return;
       button.setPointerCapture(e.pointerId);
-      drag = { x: e.clientX, y: e.clientY, id: e.pointerId, distance: 0 };
+      const now = performance.now();
+      drag = {
+        x: e.clientX,
+        y: e.clientY,
+        lastX: e.clientX,
+        lastT: now,
+        vx: 0,
+        id: e.pointerId,
+        distance: 0,
+      };
     }
     function move(e: PointerEvent) {
       if (!e.isPrimary) return;
@@ -139,6 +157,11 @@ export default function Diorama({ celebrate }: { celebrate: boolean }) {
       input.x = clamp((e.clientX - bounds.left - bounds.width / 2) / 65);
       input.y = clamp((bounds.top + bounds.height / 2 - e.clientY) / 45);
       if (!drag || e.pointerId !== drag.id) return;
+      const now = performance.now();
+      const dtMs = Math.max(8, now - drag.lastT);
+      drag.vx = ((e.clientX - drag.lastX) / dtMs) * 14;
+      drag.lastX = e.clientX;
+      drag.lastT = now;
       const x = e.clientX - drag.x,
         y = e.clientY - drag.y;
       drag.distance = Math.max(drag.distance, Math.hypot(x, y));
@@ -153,11 +176,13 @@ export default function Diorama({ celebrate }: { celebrate: boolean }) {
       if (drag?.id !== e.pointerId) return;
       if (drag.distance < 7) {
         const r = button.getBoundingClientRect();
-        const prop = input.tap(
+        const propIdx = input.tap(
           ((e.clientX - r.left) / r.width) * 2 - 1,
           (e.clientY - r.top) / r.height,
         );
-        sound(prop ? "clink" : "lid");
+        sound(propIdx >= 0 ? "clink" : "lid");
+      } else if (Math.abs(drag.vx) > 0.6) {
+        input.flick(drag.vx);
       }
       reset();
     }

@@ -36,6 +36,10 @@ import {
   resolveDataAdapter,
   type MobileDataAdapter,
 } from "./adapters/index.ts";
+import {
+  createSupabaseAuth,
+  type AuthSession,
+} from "./auth/supabaseAuth.ts";
 import { BottomNav, type AppTab } from "./components/BottomNav.tsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { SettingsModal } from "./components/SettingsModal.tsx";
@@ -86,22 +90,42 @@ interface ToastState {
 }
 
 export function App() {
-  const envResolution = useMemo(
+  const supabaseAuth = useMemo(
     () =>
-      resolveDataAdapter({
-        VITE_WFD_DATA_MODE: import.meta.env.VITE_WFD_DATA_MODE,
-        VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
-        VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env
-          .VITE_SUPABASE_PUBLISHABLE_KEY,
-        VITE_PRIVACY_POLICY_URL: import.meta.env.VITE_PRIVACY_POLICY_URL,
-        VITE_DATA_DELETION_URL: import.meta.env.VITE_DATA_DELETION_URL,
+      createSupabaseAuth({
+        url: import.meta.env.VITE_SUPABASE_URL,
+        publishableKey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
       }),
     [],
+  );
+  const [authSession, setAuthSession] = useState<AuthSession | null>(() =>
+    supabaseAuth.getSession(),
+  );
+
+  const envResolution = useMemo(
+    () =>
+      resolveDataAdapter(
+        {
+          VITE_WFD_DATA_MODE: import.meta.env.VITE_WFD_DATA_MODE,
+          VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
+          VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env
+            .VITE_SUPABASE_PUBLISHABLE_KEY,
+          VITE_PRIVACY_POLICY_URL: import.meta.env.VITE_PRIVACY_POLICY_URL,
+          VITE_DATA_DELETION_URL: import.meta.env.VITE_DATA_DELETION_URL,
+        },
+        authSession
+          ? { accessToken: () => supabaseAuth.getAccessToken() }
+          : undefined,
+      ),
+    [authSession, supabaseAuth],
   );
 
   const [adapter, setAdapter] = useState<MobileDataAdapter>(
     () => envResolution.adapter,
   );
+  useEffect(() => {
+    setAdapter(envResolution.adapter);
+  }, [envResolution.adapter]);
   const [activeTab, setActiveTab] = useState<AppTab>("picks");
   const [session, resetSession] = useState(0);
   const [sheet, open] = useState<
@@ -539,6 +563,8 @@ export function App() {
 
   const handleDeleteAllData = async () => {
     await adapter.deleteAccount();
+    supabaseAuth.clearLocalSession();
+    setAuthSession(null);
     wipeAllLocalData();
 
     generation.current++;
@@ -888,6 +914,7 @@ export function App() {
                   permits(selectedPick, won ? table : profile) && (
                     <CookViewScreen
                       pick={selectedPick}
+                      profile={won ? table : profile}
                       finish={() => finish(selectedPick)}
                       onBackToPicks={back}
                       onAddMissingToList={handleAddMissingToList}
@@ -1020,6 +1047,29 @@ export function App() {
           dataDeletionUrl={envResolution.dataDeletionUrl}
           localLearning={localLearning}
           telemetryCount={telemetryCount}
+          authConfigured={
+            envResolution.requestedMode === "live" && supabaseAuth.configured
+          }
+          authEmail={authSession?.email ?? null}
+          onSignIn={async (email, password) => {
+            const next = await supabaseAuth.signInWithPassword(email, password);
+            setAuthSession(next);
+            showToast({ message: "Signed in to Live Supabase" });
+          }}
+          onSignUp={async (email, password) => {
+            const next = await supabaseAuth.signUp(email, password);
+            if (next) {
+              setAuthSession(next);
+              showToast({ message: "Account created and signed in" });
+            } else {
+              showToast({ message: "Check your email to confirm your account" });
+            }
+          }}
+          onSignOut={async () => {
+            await supabaseAuth.signOut();
+            setAuthSession(null);
+            showToast({ message: "Signed out cleanly" });
+          }}
           onClose={() => setSettingsOpen(false)}
           onResetLearning={() => void handleResetFeedback()}
           onDeleteAllData={handleDeleteAllData}

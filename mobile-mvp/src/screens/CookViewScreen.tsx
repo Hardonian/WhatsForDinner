@@ -17,12 +17,18 @@ import {
   Users,
 } from "lucide-react";
 import { useContext, useState, useRef, useEffect } from "react";
-import type { DinnerPick, ShoppingItem } from "../contracts/types.ts";
+import type {
+  DinnerPick,
+  ShoppingItem,
+  TasteProfile,
+} from "../contracts/types.ts";
 import { scaleMissingItems } from "../domain/recipes.ts";
+import { getSafeSubstitutions } from "../domain/substitutions.ts";
 
 interface CookViewScreenProps {
   finish: () => void;
   pick: DinnerPick | null;
+  profile?: TasteProfile | null;
   onBackToPicks: () => void;
   onAddMissingToList: (items: ShoppingItem[]) => Promise<void>;
   onGoToShoppingList: () => void;
@@ -101,13 +107,66 @@ function KitchenTimer({ step }: { step: number }) {
 export function CookViewScreen({
   finish,
   pick,
+  profile = null,
   onBackToPicks,
   onAddMissingToList,
   onGoToShoppingList,
 }: CookViewScreenProps) {
   const { quiet } = useContext(HearthEffects)!;
   const [loop, setLoop] = useState(false);
+  const [focusOpen, setFocusOpen] = useState(false);
+  const [wakeLocked, setWakeLocked] = useState(false);
+  const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
   useEffect(() => () => ambience(false), []);
+  // Keep phone screen awake during hands-busy Focus Cook Mode (degrades silently where unsupported).
+  useEffect(() => {
+    if (!focusOpen) {
+      void wakeLockRef.current?.release().catch(() => {});
+      wakeLockRef.current = null;
+      setWakeLocked(false);
+      return;
+    }
+    let active = true;
+    const requestLock = async () => {
+      try {
+        const wl = (
+          navigator as unknown as {
+            wakeLock?: {
+              request: (type: "screen") => Promise<{
+                release: () => Promise<void>;
+                addEventListener?: (ev: string, fn: () => void) => void;
+              }>;
+            };
+          }
+        ).wakeLock;
+        if (!wl || document.hidden) return;
+        const sentinel = await wl.request("screen");
+        if (!active) {
+          void sentinel.release().catch(() => {});
+          return;
+        }
+        wakeLockRef.current = sentinel;
+        setWakeLocked(true);
+        sentinel.addEventListener?.("release", () => {
+          if (active) setWakeLocked(false);
+        });
+      } catch {
+        /* Wake Lock permission denied or unsupported; continue cooking normally. */
+      }
+    };
+    void requestLock();
+    const onVisibility = () => {
+      if (!document.hidden && active) void requestLock();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", onVisibility);
+      void wakeLockRef.current?.release().catch(() => {});
+      wakeLockRef.current = null;
+      setWakeLocked(false);
+    };
+  }, [focusOpen]);
   const [rain, setRain] = useState(false);
   const focus = useRef<HTMLDialogElement>(null);
   const [servings, setServings] = useState(2);
@@ -237,7 +296,10 @@ export function CookViewScreen({
       {totalSteps > 0 && (
         <button
           className="cta w-full"
-          onClick={() => focus.current?.showModal()}
+          onClick={() => {
+            setFocusOpen(true);
+            focus.current?.showModal();
+          }}
         >
           Start Focus Cook Mode <ChevronRight size={17} />
         </button>
@@ -245,6 +307,7 @@ export function CookViewScreen({
       <dialog
         ref={focus}
         onClose={() => {
+          setFocusOpen(false);
           ambience(false);
           setLoop(false);
         }}
@@ -252,7 +315,14 @@ export function CookViewScreen({
         aria-label="Focus Cook Mode"
       >
         <div className="flex items-center justify-between gap-2">
-          <strong>{pick.title}</strong>
+          <div>
+            <strong>{pick.title}</strong>
+            {wakeLocked && (
+              <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-900">
+                Screen awake
+              </span>
+            )}
+          </div>
           <button
             className="secondary shrink-0 px-4"
             onClick={() => focus.current?.close()}
@@ -456,19 +526,33 @@ export function CookViewScreen({
           ) : (
             <>
               <ul className="mt-1.5 space-y-1.5">
-                {scaledMissing.map((item) => (
-                  <li
-                    key={item.title}
-                    className="flex min-h-[44px] items-center justify-between rounded-2xl border border-amber-200 bg-amber-50/50 px-3 py-2"
-                  >
-                    <span className="text-sm font-semibold capitalize text-ink">
-                      {item.title}
-                    </span>
-                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-950">
-                      {item.qty} {item.unit}
-                    </span>
-                  </li>
-                ))}
+                {scaledMissing.map((item) => {
+                  const swaps = getSafeSubstitutions(item.title, profile);
+                  return (
+                    <li
+                      key={item.title}
+                      className="rounded-2xl border border-amber-200 bg-amber-50/50 px-3 py-2"
+                    >
+                      <div className="flex min-h-[32px] items-center justify-between gap-2">
+                        <span className="text-sm font-semibold capitalize text-ink">
+                          {item.title}
+                        </span>
+                        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-950">
+                          {item.qty} {item.unit}
+                        </span>
+                      </div>
+                      {swaps.length > 0 && (
+                        <p className="mt-1 text-xs text-muted">
+                          Safe swap:{" "}
+                          <strong className="capitalize text-ink">
+                            {swaps[0].substitute}
+                          </strong>{" "}
+                          ({swaps[0].note})
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
 
               <div className="mt-3 flex gap-2">

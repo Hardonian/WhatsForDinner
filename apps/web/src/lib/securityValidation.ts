@@ -74,9 +74,9 @@ class SecurityValidator {
     const checkId = 'dependencies';
 
     try {
-      // Check for known vulnerabilities
-      const { execSync } = require('child_process');
-      const auditOutput = execSync('npm audit --json', { encoding: 'utf8' });
+      // Check for known vulnerabilities using arg-array execFileSync (no shell)
+      const { execFileSync } = require('child_process');
+      const auditOutput = execFileSync('npm', ['audit', '--json'], { encoding: 'utf8' });
       const auditData = JSON.parse(auditOutput);
 
       const vulnerabilities = auditData.metadata?.vulnerabilities || {};
@@ -137,10 +137,11 @@ class SecurityValidator {
     const checkId = 'secrets';
 
     try {
-      // Check for hardcoded secrets
-      const { execSync } = require('child_process');
-      const trufflehogOutput = execSync(
-        'trufflehog filesystem . --no-verification --format json',
+      // Check for hardcoded secrets using arg-array execFileSync (no shell)
+      const { execFileSync } = require('child_process');
+      const trufflehogOutput = execFileSync(
+        'trufflehog',
+        ['filesystem', '.', '--no-verification', '--format', 'json'],
         {
           encoding: 'utf8',
           cwd: process.cwd(),

@@ -14,8 +14,10 @@ import { AppError, ErrorCode, getUserFriendlyMessage, isAppError } from './error
 
 function createJsonResponse(body: unknown, init?: ResponseInit): Response {
   try {
-    const req = eval('require');
-    const { NextResponse } = req('next/server');
+    const mod = (process as unknown as { getBuiltinModule?: (id: string) => any })
+      ?.getBuiltinModule?.('module');
+    const req = mod?.createRequire ? mod.createRequire(import.meta.url) : null;
+    const { NextResponse } = req ? req('next/server') : {};
     if (NextResponse?.json) {
       return NextResponse.json(body, init);
     }

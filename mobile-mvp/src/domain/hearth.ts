@@ -92,6 +92,7 @@ export interface Playbox {
   stamps: string[];
   dishes: string[];
   cuisines: string[];
+  rescuesCount?: number;
 }
 export const initial: Playbox = {
   cards: ["Chef", "Partner", "Little Explorer", "Spice Fiend"].map(
@@ -116,6 +117,7 @@ export const initial: Playbox = {
   stamps: [],
   dishes: [],
   cuisines: [],
+  rescuesCount: 0,
 };
 function validPlating(p: Plating) {
   return (
@@ -243,6 +245,12 @@ export function readPlaybox(storage = getDefaultStorage()): Playbox {
       }));
     }
     saved.quiet = saved.quiet !== false;
+    saved.rescuesCount =
+      typeof saved.rescuesCount === "number" &&
+      Number.isInteger(saved.rescuesCount) &&
+      saved.rescuesCount >= 0
+        ? saved.rescuesCount
+        : 0;
     return saved;
   } catch {
     recordStorageRecovery();
@@ -430,14 +438,19 @@ export function award(
     if (cuisine) cuisines.add(cuisine);
     if (cuisines.size >= 2) stamps.add(branches[3]);
   }
+  const dishTitle = pick?.title ?? "Mystery Basket";
+  const isNewDish = !box.dishes.includes(dishTitle);
   return {
     ...box,
     cuisines: [...cuisines],
     stamps: [...stamps],
+    rescuesCount:
+      (box.rescuesCount ?? 0) +
+      (saved && (isNewDish || !box.stamps.includes(branches[1])) ? 1 : 0),
     favorites: pick
       ? [pick, ...box.favorites.filter((p) => p.title !== pick.title)]
       : box.favorites,
-    dishes: [...new Set([...box.dishes, pick?.title ?? "Mystery Basket"])],
+    dishes: [...new Set([...box.dishes, dishTitle])],
   };
 }
 export function usedRows(
