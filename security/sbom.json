@@ -1,7 +1,182 @@
 {
-  "version": "1.0",
-  "timestamp": "",
-  "name": "",
-  "version": "",
-  "packages": []
+  "version": "1.0.0",
+  "timestamp": "2026-12-28T15:46:01.524Z",
+  "name": "whats-for-dinner-monorepo",
+  "packages": [
+    {
+      "name": "@supabase/supabase-js",
+      "version": "2.119.2",
+      "type": "runtime"
+    },
+    {
+      "name": "pg",
+      "version": "8.11.3",
+      "type": "runtime"
+    },
+    {
+      "name": "@eslint/eslintrc",
+      "version": "3.3.7",
+      "type": "dev"
+    },
+    {
+      "name": "@eslint/js",
+      "version": "10.0.1",
+      "type": "dev"
+    },
+    {
+      "name": "@lhci/cli",
+      "version": "0.18.0",
+      "type": "dev"
+    },
+    {
+      "name": "@octokit/rest",
+      "version": "20.0.2",
+      "type": "dev"
+    },
+    {
+      "name": "@opentelemetry/auto-instrumentations-node",
+      "version": "0.83.1",
+      "type": "dev"
+    },
+    {
+      "name": "@opentelemetry/exporter-otlp-http",
+      "version": "0.26.0",
+      "type": "dev"
+    },
+    {
+      "name": "@opentelemetry/resources",
+      "version": "1.28.0",
+      "type": "dev"
+    },
+    {
+      "name": "@opentelemetry/sdk-metrics",
+      "version": "1.28.0",
+      "type": "dev"
+    },
+    {
+      "name": "@opentelemetry/sdk-node",
+      "version": "0.301.2",
+      "type": "dev"
+    },
+    {
+      "name": "@opentelemetry/semantic-conventions",
+      "version": "1.45.0",
+      "type": "dev"
+    },
+    {
+      "name": "@playwright/test",
+      "version": "1.66.1",
+      "type": "dev"
+    },
+    {
+      "name": "@prisma/client",
+      "version": "5.22.0",
+      "type": "dev"
+    },
+    {
+      "name": "@types/node",
+      "version": "20",
+      "type": "dev"
+    },
+    {
+      "name": "@types/pg",
+      "version": "8.10.9",
+      "type": "dev"
+    },
+    {
+      "name": "@typescript-eslint/eslint-plugin",
+      "version": "7.18.0",
+      "type": "dev"
+    },
+    {
+      "name": "@typescript-eslint/parser",
+      "version": "7.18.0",
+      "type": "dev"
+    },
+    {
+      "name": "commander",
+      "version": "12.0.0",
+      "type": "dev"
+    },
+    {
+      "name": "depcheck",
+      "version": "1.4.7",
+      "type": "dev"
+    },
+    {
+      "name": "glob",
+      "version": "15.0.9",
+      "type": "dev"
+    },
+    {
+      "name": "knip",
+      "version": "5.69.1",
+      "type": "dev"
+    },
+    {
+      "name": "openai",
+      "version": "6.7.0",
+      "type": "dev"
+    },
+    {
+      "name": "pa11y-ci",
+      "version": "3.1.0",
+      "type": "dev"
+    },
+    {
+      "name": "prettier",
+      "version": "3.10.3",
+      "type": "dev"
+    },
+    {
+      "name": "prisma",
+      "version": "5.22.0",
+      "type": "dev"
+    },
+    {
+      "name": "stripe",
+      "version": "14.21.0",
+      "type": "dev"
+    },
+    {
+      "name": "supabase",
+      "version": "2.122.1",
+      "type": "dev"
+    },
+    {
+      "name": "ts-prune",
+      "version": "0.10.3",
+      "type": "dev"
+    },
+    {
+      "name": "tsx",
+      "version": "4.23.16",
+      "type": "dev"
+    },
+    {
+      "name": "turbo",
+      "version": "2.11.17",
+      "type": "dev"
+    },
+    {
+      "name": "typescript",
+      "version": "5",
+      "type": "dev"
+    },
+    {
+      "name": "vercel",
+      "version": "39.0.0",
+      "type": "dev"
+    },
+    {
+      "name": "wait-on",
+      "version": "7.2.0",
+      "type": "dev"
+    },
+    {
+      "name": "zod",
+      "version": "3.22.4",
+      "type": "dev"
+    }
+  ]
 }

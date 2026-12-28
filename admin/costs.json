@@ -1,1 +1,36 @@
-[]
+[
+  {
+    "timestamp": "2026-12-28T15:46:01.505Z",
+    "providers": {
+      "vercel": {
+        "monthlySpend": 45,
+        "forecast": 52,
+        "functions": 1200,
+        "bandwidth": 150,
+        "overrun": false
+      },
+      "supabase": {
+        "monthlySpend": 25,
+        "forecast": 28,
+        "databaseSize": 2.5,
+        "apiCalls": 500000,
+        "storage": 10,
+        "overrun": false
+      }
+    },
+    "total": {
+      "current": 70,
+      "forecast": 80,
+      "budget": 100,
+      "overrun": false,
+      "overrunPercent": -20
+    },
+    "recommendations": [
+      "- Consolidate Vercel functions: Merge similar functions to reduce invocation count",
+      "- Enable Vercel caching: Add cache headers and use CDN for static assets",
+      "- Implement query pooling: Use connection pooling to reduce API calls",
+      "- Add caching layer: Cache frequently accessed data to reduce database queries",
+      "- Review data retention: Archive old data or implement data lifecycle policies"
+    ]
+  }
+]

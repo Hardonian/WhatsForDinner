@@ -1,1 +1,32 @@
-[]
+[
+  {
+    "timestamp": "2026-12-28T15:46:01.523Z",
+    "sbom": {
+      "packages": 35,
+      "licenses": {},
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      }
+    },
+    "outdated": {
+      "major": 0,
+      "minor": 0,
+      "patch": 0
+    },
+    "compliance": {
+      "https": true,
+      "rls": false,
+      "cors": true,
+      "mfa": false,
+      "secrets": true
+    },
+    "score": 75,
+    "recommendations": [
+      "- Enable Row Level Security (RLS) on all Supabase tables",
+      "- Enable Multi-Factor Authentication (MFA) for all team members"
+    ]
+  }
+]
