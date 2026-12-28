@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-28",
+  "pr_metrics": {
+    "open_prs": 4,
+    "stale_prs_48h": 0
+  },
+  "ci_metrics": {
+    "failed_runs_last_week": 64
+  },
+  "notes": "Metrics calculated from GitHub API"
+}
